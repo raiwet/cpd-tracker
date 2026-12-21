@@ -180,8 +180,7 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .act a { color: inherit; }
 .notes { white-space: pre-wrap; }
 .tag { padding: 0.05rem 0.6rem; border: 1.5px solid color-mix(in srgb, var(--brand) 45%, var(--bg)); border-radius: 10px; font-size: 0.85rem; }
-.tag.ver { border-color: transparent; background: var(--pill-bg); }
-.tag.eth { border-color: transparent; background: var(--brand); color: var(--brand-ink); }
+.tag, .tag.ver, .tag.eth { border-color: transparent; background: var(--pill-bg); color: inherit; }  /* every tag alike */
 
 /* Years */
 .years-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -294,20 +293,22 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .tsec h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
 .tsec h3 span { font-size: 0.9rem; font-weight: 400; }
 .tsec-note:empty { display: none; }
-.sheet-table { width: 100%; min-width: 860px; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet-table { width: 100%; min-width: 640px; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .sheet-table th, .sheet-table td { padding: 2px 3px; border-bottom: 1px solid var(--pill-bg); text-align: left; vertical-align: top; font-size: 0.875rem; }
 .sheet-table td.num, .sheet-table td.eth, .sheet-table td.tools, .sheet-table td.muted { padding-top: 0.45rem; }
-.sheet-table td.tools { padding-top: 0; }
+.sheet-table td { padding: 0.5rem; overflow-wrap: anywhere; }
+.sheet-table td.tools { padding: 0.15rem 0 0; }
+.sheet-table td.date { white-space: nowrap; }
+.sheet-table td.eth { color: var(--brand); font-weight: 700; }
 .sheet-table td.eth { padding-top: 0.5rem; }
 .sheet-table thead th { padding: 0.35rem 0.5rem; font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
-.sheet-table .c-act { width: 30%; }
-.sheet-table .c-org { width: 18%; }
-.sheet-table .c-date { width: 8.6rem; }
+.sheet-table .c-act { width: 40%; }
+.sheet-table .c-org { width: 24%; }
+.sheet-table .c-date { width: 7.4rem; }
 .sheet-table .c-hours { width: 5.2rem; }
 .sheet-table .c-credits { width: 4.6rem; }
-.sheet-table .c-evid { width: 22%; }
 .sheet-table .c-eth { width: 3.6rem; }
-.sheet-table .c-tools { width: 5.6rem; }
+.sheet-table .c-tools { width: 5.2rem; }
 .tool .sheet-table input[type="text"], .tool .sheet-table input[type="date"], .tool .sheet-table textarea { box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 0.45rem; border: 1.5px solid transparent; border-radius: 9px; background: none; font: inherit; font-size: 0.875rem; line-height: 1.35; }
 .tool .sheet-table input[type="text"], .tool .sheet-table textarea { color: var(--text); }  /* not the date: its own text stays hidden under the yyyy-mm-dd */
 .tool .sheet-table textarea { display: block; padding-top: 0.42rem; padding-bottom: 0.42rem; resize: none; overflow: hidden; overflow-wrap: anywhere; }
@@ -354,7 +355,5 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .req-list li span { line-height: 1.4; }
 #req-year { width: auto; min-width: 9rem; }
 
-/* On a wide screen the table gets more room than the rest of the page */
-@media (min-width: 1100px) {
-	#table-box { width: min(1260px, calc(100vw - 80px)); margin-left: calc((100% - min(1260px, 100vw - 80px)) / 2); }
-}
+#year-csv { display: inline-flex; align-items: center; gap: 0.5rem; }
+#year-csv svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

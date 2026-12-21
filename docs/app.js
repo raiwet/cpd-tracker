@@ -364,7 +364,7 @@
 	const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
 	function placeLine(e) {
 		if (!e.location) return null;
-		const p = el('p', { className: 'small muted place', textContent: '\u{1F4CD} ' });
+		const p = el('p', { className: 'small muted place', textContent: /^(online|virtual|remote|web|zoom|teams|webinar)\b/i.test(e.location.trim()) ? '\u{1F4BB} ' : '\u{1F4CD} ' });
 		if (e.lat !== '' && e.lat !== undefined && e.lng !== '' && e.lng !== undefined) {
 			const href = apple ? `https://maps.apple.com/?ll=${e.lat},${e.lng}&q=${encodeURIComponent(e.location)}` : `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lng}`;
 			p.append(el('a', { href, target: '_blank', rel: 'noopener', textContent: e.location }));
@@ -543,169 +543,56 @@
 	$('more').addEventListener('click', () => { count += 50; renderHistory(); });
 
 	// ── Activities as a table, laid out like APEGS's Annual Activity Tracker ──
-	// One table per category for the year. Every box saves when you leave it. The page
-	// never redraws the table under someone typing in it: that waits until they leave it.
+	// One table per category for the year, in date order, with totals. To change one, use the pencil.
 
-	let tableLater = false;
 	const ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 	const ICON_BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
-	const hoursFixed = e => e.cat === 'technical' && !R.carriedFor(e) && !(R.kind(e.kind) && R.kind(e.kind).perHour);
 	const sumTd = (key, cls) => { const td = el('td', { className: cls || '' }); td.dataset.sum = key; return td; };
 	function renderTable() {
-		const box = $('table-body');
-		if (box.contains(document.activeElement) && document.activeElement !== box) { tableLater = true; return; }
-		tableLater = false;
 		const y = showYear, items = Object.values(D.entries).filter(e => R.yearOf(e) === y).sort((a, b) => a.date.localeCompare(b.date) || (a.logged || '').localeCompare(b.logged || ''));
-		const out = R.CATS.map(c => {
-			const rows = items.filter(e => e.cat === c.id), ver = c.verifiable;
-			const heads = ['Activity', 'Organizer', 'Date', 'Hours', 'Credits', ver ? 'Evidence' : 'Notes on evidence'].concat(ver ? ['Ethics'] : [], ['']);
-			const body = el('tbody', {}, ...rows.map(e => tableRow(c, e)), c.id === 'technical' ? addWithForm(c) : tableRow(c, null),
-				el('tr', { className: 'total' }, el('th', { scope: 'row', colSpan: 3, textContent: `Total, ${c.short.toLowerCase()}` }), sumTd(c.id + ':hours', 'num'), sumTd(c.id + ':credits', 'num'), el('td', { colSpan: ver ? 3 : 2 })));
-			return el('section', { className: 'tsec' },
-				el('h3', {}, c.name, el('span', { className: 'muted', textContent: ver ? ' verifiable' : ' non-verifiable' })),
-				el('div', { className: 'table-wrap' }, el('table', { className: 'sheet-table' + (ver ? ' ver' : '') },
-					el('colgroup', {}, ...['act', 'org', 'date', 'hours', 'credits', 'evid'].concat(ver ? ['eth'] : [], ['tools']).map(k => el('col', { className: 'c-' + k }))),
-					el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { scope: 'col', textContent: h })))), body)),
-				el('p', { className: 'small muted tsec-note', role: 'status' }));
-		});
-		out.push(el('section', { className: 'tsec' }, el('h3', { textContent: `Credit summary, ${y}` }),
-			el('div', { className: 'table-wrap' }, el('table', { className: 'grid summary' },
-				el('thead', {}, el('tr', {}, ...['Category', 'Activities', 'Credits'].map(h => el('th', { scope: 'col', textContent: h })))),
-				el('tbody', {}, ...R.CATS.map(c => el('tr', {}, el('th', { scope: 'row', textContent: c.name + (c.verifiable ? ' *' : '') }), sumTd(c.id + ':count'), sumTd(c.id + ':credits'))),
-					el('tr', {}, el('th', { scope: 'row', textContent: 'Verifiable' }), sumTd('ver:count'), sumTd('ver:credits')),
-					el('tr', {}, el('th', { scope: 'row', textContent: 'Verifiable ethics (hours)' }), sumTd('eth:count'), sumTd('eth:hours')),
-					el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), sumTd('all:count'), sumTd('all:credits'))))),
-			el('p', { className: 'small muted' }, '* verifiable. What to claim and bank is under ', el('button', { type: 'button', className: 'link', textContent: 'Reporting', onclick: () => go('years') }), '.')));
-		box.replaceChildren(...out);
-		requestAnimationFrame(() => box.querySelectorAll('textarea').forEach(fit));
-		tableTotals();
-	}
-	// Totals, worked out again in place after each change, so the boxes keep focus
-	function tableTotals() {
-		const items = Object.values(D.entries).filter(e => R.yearOf(e) === showYear), s = {};
-		const add = (k, n) => { s[k] = R.round((s[k] || 0) + n); };
+		const s = {}, add = (k, n) => { s[k] = R.round((s[k] || 0) + n); };
 		for (const e of items) {
 			const c = R.cat(e.cat), cr = R.credits(e), h = R.num(e.hours) || 0;
 			add(e.cat + ':count', 1); add(e.cat + ':credits', cr); add(e.cat + ':hours', h); add('all:count', 1); add('all:credits', cr);
 			if (c.verifiable) { add('ver:count', 1); add('ver:credits', cr); }
 			if (e.ethics && c.verifiable) { add('eth:count', 1); add('eth:hours', h || cr); }
 		}
-		document.querySelectorAll('#table-body [data-sum]').forEach(td => { td.textContent = fmt(s[td.dataset.sum] || 0); });
-		document.querySelectorAll('#table-body tr[data-id]').forEach(tr => { const e = D.entries[tr.dataset.id]; if (e) tr.querySelector('.credits').textContent = fmt(R.credits(e)); });
+		const n = k => fmt(s[k] || 0);
+		const out = R.CATS.map(c => {
+			const rows = items.filter(e => e.cat === c.id), ver = c.verifiable;
+			const heads = ['Activity', 'Organizer', 'Date', 'Hours', 'Credits'].concat(ver ? ['Ethics'] : [], ['']);
+			return el('section', { className: 'tsec' },
+				el('h3', {}, c.name, el('span', { className: 'muted', textContent: ver ? ' verifiable' : ' non-verifiable' })),
+				el('div', { className: 'table-wrap' }, el('table', { className: 'sheet-table' + (ver ? ' ver' : '') },
+					el('colgroup', {}, ...['act', 'org', 'date', 'hours', 'credits'].concat(ver ? ['eth'] : [], ['tools']).map(k => el('col', { className: 'c-' + k }))),
+					el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { scope: 'col', className: i === 3 || i === 4 ? 'num' : '', textContent: h })))),
+					el('tbody', {}, ...(rows.length ? rows.map(e => tableRow(c, e)) : [el('tr', {}, el('td', { className: 'muted', colSpan: heads.length, textContent: 'None.' }))]),
+						el('tr', { className: 'total' }, el('th', { scope: 'row', colSpan: 3, textContent: `Total, ${c.short.toLowerCase()}` }), el('td', { className: 'num', textContent: n(c.id + ':hours') }), el('td', { className: 'num', textContent: n(c.id + ':credits') }), el('td', { colSpan: ver ? 2 : 1 }))))));
+		});
+		const sumRow = (label, k, total) => el('tr', { className: total ? 'total' : '' }, el('th', { scope: 'row', textContent: label }), el('td', { textContent: n(k + ':count') }), el('td', { textContent: n(k + (k === 'eth' ? ':hours' : ':credits')) }));
+		out.push(el('section', { className: 'tsec' }, el('h3', { textContent: `Credit summary, ${y}` }),
+			el('div', { className: 'table-wrap' }, el('table', { className: 'grid summary' },
+				el('thead', {}, el('tr', {}, ...['Category', 'Activities', 'Credits'].map(h => el('th', { scope: 'col', textContent: h })))),
+				el('tbody', {}, ...R.CATS.map(c => sumRow(c.name + (c.verifiable ? ' *' : ''), c.id)), sumRow('Verifiable', 'ver'), sumRow('Verifiable ethics (hours)', 'eth'), sumRow('Total', 'all', true)))),
+			el('p', { className: 'small muted' }, '* verifiable. What to claim and bank is under ', el('button', { type: 'button', className: 'link', textContent: 'Reporting', onclick: () => go('years') }), '.')));
+		$('table-body').replaceChildren(...out);
 	}
 	function tableRow(c, e) {
-		const tr = el('tr', { className: e ? '' : 'adding' });
-		if (e) tr.dataset.id = e.id;
-		// Words wrap onto more lines; Enter finishes the box instead of starting a new line
-		const box = (field, props) => {
-			const wrap = ['title', 'org', 'verif'].includes(field);
-			const i = wrap ? el('textarea', Object.assign({ rows: 1, autocomplete: 'off' }, props)) : el('input', Object.assign({ type: 'text', autocomplete: 'off' }, props));
-			i.dataset.field = field;
-			i.addEventListener('change', () => cellChanged(tr, c, i));
-			if (wrap) {
-				i.addEventListener('input', () => fit(i));
-				i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); i.blur(); } });
-			}
-			return el('td', {}, i);
-		};
-		const name = e ? e.title : 'new activity';
-		const fixed = e && hoursFixed(e);
-		const hours = fixed ? el('td', { className: 'muted small', textContent: R.kind(e.kind) ? R.kind(e.kind).name : 'Fixed credits' })
-			: box('hours', { value: e ? (R.carriedFor(e) ? fmt(e.credits) : e.hours === '' || e.hours === undefined ? '' : fmt(e.hours)) : '', inputMode: 'decimal', className: 'num', ariaLabel: `Hours, ${name}` });
-		const cells = [
-			box('title', { value: e ? e.title : '', placeholder: e ? '' : 'Add an activity', ariaLabel: e ? `Activity, ${name}` : `Add a ${c.short.toLowerCase()} activity` }),
-			box('org', { value: e ? e.org || '' : '', ariaLabel: `Organizer, ${name}` }),
-			box('date', { type: 'date', value: e ? e.date : (showYear === thisYear() ? today() : ''), max: '9999-12-31', ariaLabel: `Date, ${name}` }),
-			hours,
-			el('td', { className: 'num credits', textContent: e ? fmt(R.credits(e)) : '' }),
-			box('verif', { value: e ? e.verif || '' : '', ariaLabel: `Evidence, ${name}` }),
-		];
-		if (c.verifiable) {
-			const ch = el('input', { type: 'checkbox', checked: !!(e && e.ethics) });
-			ch.dataset.field = 'ethics';
-			ch.setAttribute('aria-label', `Ethics, ${name}`);
-			ch.addEventListener('change', () => cellChanged(tr, c, ch));
-			cells.push(el('td', { className: 'eth' }, ch));
-		}
-		cells.push(el('td', { className: 'tools' }));
-		tr.append(...cells);
-		if (e) rowTools(tr);
-		return tr;
-	}
-	function rowTools(tr) {
-		const e = D.entries[tr.dataset.id], b1 = el('button', { type: 'button', className: 'icon-btn', innerHTML: ICON_EDIT }), b2 = el('button', { type: 'button', className: 'icon-btn', innerHTML: ICON_BIN });
-		b1.setAttribute('aria-label', `Open ${e.title} in the form`);
+		const b1 = el('button', { type: 'button', className: 'icon-btn', innerHTML: ICON_EDIT }), b2 = el('button', { type: 'button', className: 'icon-btn', innerHTML: ICON_BIN });
+		b1.setAttribute('aria-label', `Edit ${e.title}`);
 		b2.setAttribute('aria-label', `Delete ${e.title}`);
-		b1.addEventListener('click', () => edit(tr.dataset.id));
-		b2.addEventListener('click', () => { const x = D.entries[tr.dataset.id]; if (x) { tableLater = false; document.activeElement.blur(); removeEntry(x); } });
-		tr.querySelector('.tools').replaceChildren(b1, b2);
+		b1.addEventListener('click', () => edit(e.id));
+		b2.addEventListener('click', () => removeEntry(e));
+		const k = R.kind(e.kind);
+		return el('tr', {},
+			el('td', {}, e.title, k ? el('div', { className: 'small muted', textContent: k.name }) : null),
+			el('td', { textContent: e.org || '' }),
+			el('td', { className: 'date' }, e.date, e.end && e.end !== e.date ? el('div', { className: 'small muted', textContent: `to ${e.end}` }) : null),
+			el('td', { className: 'num', textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }),
+			el('td', { className: 'num credits', textContent: fmt(R.credits(e)) }),
+			c.verifiable ? el('td', { className: 'eth', textContent: e.ethics ? '\u2713' : '' }) : null,
+			el('td', { className: 'tools' }, b1, b2));
 	}
-	function addWithForm(c) {
-		return el('tr', { className: 'adding' }, el('td', { colSpan: 8 }, el('button', { type: 'button', className: 'link', textContent: 'Add one with the form', onclick: () => { go('log'); document.querySelectorAll('[name=cat]').forEach(r => { r.checked = r.value === c.id; }); if (showYear !== thisYear()) $('date').value = ''; showForm(); $('title').focus(); } }), el('span', { className: 'muted', textContent: ', to pick what kind it is.' })));
-	}
-	function cellChanged(tr, c, input) {
-		const note = tr.closest('.tsec').querySelector('.tsec-note'), field = input.dataset.field;
-		note.textContent = '';
-		const val = field === 'ethics' ? input.checked : input.value;
-		if (!tr.dataset.id) return addFromRow(tr, c, note);
-		const old = D.entries[tr.dataset.id];
-		if (!old) return;
-		const e = Object.assign({}, old), back = () => { input.value = field === 'hours' ? (R.carriedFor(old) ? fmt(old.credits) : old.hours === '' ? '' : fmt(old.hours)) : old[field] || ''; };
-		if (field === 'title') { if (!val.trim()) { back(); return say('An activity needs a description.'); } e.title = val.trim(); }
-		if (field === 'org' || field === 'verif') e[field] = val.trim();
-		if (field === 'date') { if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) { back(); return say('Pick the date it happened.'); } e.date = val; if (e.end && e.end < val) e.end = ''; tr.dataset.moved = '1'; }
-		if (field === 'hours') { const n = R.num(val); if (!(n > 0)) { back(); return say('Hours need to be more than 0. To remove it, use the bin.'); } if (R.carriedFor(e)) e.credits = n; else e.hours = n; }
-		if (field === 'ethics') e.ethics = val;
-		e.updated = new Date().toISOString();
-		e.credits = R.credits(e);
-		D.entries[e.id] = e;
-		queue({ type: 'save', id: e.id });
-		sync();
-		if (R.yearOf(e) !== showYear) { say(`Moved to ${R.yearOf(e)}.`); tr.remove(); }
-		tableTotals();
-	}
-	// A row whose date changed goes back into date order once you leave the row
-	function placeRow(tr) {
-		if (!tr.dataset.moved) return;
-		delete tr.dataset.moved;
-		const e = D.entries[tr.dataset.id], body = tr.parentNode;
-		if (!e || !body) return;
-		const key = x => (x.date || '') + '|' + (x.logged || '');
-		const rows = [...body.querySelectorAll('tr[data-id]')].filter(r => r !== tr);
-		const before = rows.find(r => { const o = D.entries[r.dataset.id]; return o && key(o) > key(e); }) || body.querySelector('tr.adding');
-		if (before === tr.nextElementSibling) return;
-		const was = document.activeElement;
-		body.insertBefore(tr, before);
-		if (tr.contains(was)) was.focus();
-	}
-	function addFromRow(tr, c, note) {
-		const v = f => (tr.querySelector(`[data-field=${f}]`) || {}).value || '';
-		const title = v('title').trim(), date = v('date'), hours = R.num(v('hours'));
-		const missing = [!title && 'the activity', !/^\d{4}-\d{2}-\d{2}$/.test(date) && 'the date', !(hours > 0) && 'the hours'].filter(Boolean);
-		if (missing.length) { if (title || v('org') || hours) note.textContent = `To add it, fill in ${missing.join(' and ').replace(/ and (?=.* and )/, ', ')}.`; return; }
-		const now = new Date().toISOString(), eth = tr.querySelector('[data-field=ethics]');
-		const e = { id: uuid(), date, end: '', title, org: v('org').trim(), location: '', lat: '', lng: '', cat: c.id, kind: '', hours, credits: '', ethics: !!(eth && eth.checked), verif: v('verif').trim(), notes: '', logged: now, updated: now };
-		e.credits = R.credits(e);
-		D.entries[e.id] = e;
-		queue({ type: 'save', id: e.id });
-		sync();
-		if (R.yearOf(e) !== showYear) { say(`Added to ${R.yearOf(e)}.`); tableLater = true; }
-		else {
-			say(`Added: ${plural(e.credits, 'credit', 'credits')} of ${c.short.toLowerCase()}.`);
-			tr.dataset.id = e.id;
-			tr.classList.remove('adding');
-			rowTools(tr);
-			tr.after(tableRow(c, null));  // a fresh row for the next one
-			tr.dataset.moved = '1';
-			if (!tr.contains(document.activeElement)) placeRow(tr);
-		}
-		tableTotals();
-	}
-	$('table-body').addEventListener('focusout', ev => {
-		const tr = ev.target.closest('tr');
-		if (tr && tr.dataset.moved && !tr.contains(ev.relatedTarget)) setTimeout(() => placeRow(tr), 0);
-		if (tableLater && !$('table-body').contains(ev.relatedTarget)) setTimeout(() => { if (!$('table-body').contains(document.activeElement)) renderTable(); }, 0);
-	});
 
 	// ── Years ────────────────────────────────────
 
@@ -772,12 +659,12 @@
 		});
 		const totalsRow = el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), ...years.map(() => el('td')), el('td', { id: 'claim-sum' }));
 		const t = R.claimTotals(claim);
-		const note = L.recorded ? 'This is what you recorded as reported online.' : 'Suggested: what to report online, using your oldest banked credits first so the fewest expire. Save it once you\u2019ve reported it, or change it first.';
+		const note = L.recorded ? 'This is what you recorded as reported online.' : 'Suggested: what to report online, using your oldest banked credits first so the fewest expire. Mark it as reported once you\u2019ve entered it in APEGS Central, or change it first.';
 		const buttons = editingClaim
 			? [el('button', { type: 'button', className: 'main', textContent: 'Save claim', onclick: () => { const c = {}; for (const [fy, cats] of Object.entries(claimDraft)) { const k = Object.fromEntries(Object.entries(cats).filter(([, v]) => v > 0)); if (Object.keys(k).length) c[fy] = k; } D.claims[y] = c; stamp('claims', y); claimDraft = null; queue({ type: 'claims' }); renderYears(); sync(); } }),
 				el('button', { type: 'button', textContent: 'Cancel', onclick: () => { claimDraft = null; renderYears(); } }),
 				el('button', { type: 'button', textContent: 'Use suggestion', onclick: () => { claimDraft = JSON.parse(JSON.stringify(R.suggest(L.req, L.avail, y))); renderYears(); } })]
-			: [el('button', { type: 'button', className: L.recorded ? '' : 'main', textContent: L.recorded ? 'Change' : 'Save as reported', onclick: () => { if (L.recorded) { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } else { D.claims[y] = JSON.parse(JSON.stringify(claim)); stamp('claims', y); queue({ type: 'claims' }); renderYears(); sync(); } } }),
+			: [el('button', { type: 'button', className: L.recorded ? '' : 'main', textContent: L.recorded ? 'Change' : 'Mark as reported', onclick: () => { if (L.recorded) { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } else { D.claims[y] = JSON.parse(JSON.stringify(claim)); stamp('claims', y); queue({ type: 'claims' }); renderYears(); sync(); } } }),
 				!L.recorded ? el('button', { type: 'button', textContent: 'Change', onclick: () => { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } }) : null,
 				L.recorded ? el('button', { type: 'button', className: 'quiet', textContent: 'Go back to the suggestion', onclick: () => { if (!confirm(`Forget what you recorded for ${y}, and go back to the suggestion?`)) return; delete D.claims[y]; stamp('claims', y); queue({ type: 'claims' }); renderYears(); sync(); } }) : null];
 		const block = el('section', { className: 'card' }, el('h3', { textContent: 'What to report online' }),
@@ -837,7 +724,7 @@
 			el('div', { className: 'row' }, save,
 				el('button', { type: 'button', textContent: editingPlan && has ? 'Cancel' : 'Edit', disabled: !has, onclick: () => { editingPlan = !editingPlan; renderYears(); } }),
 				!has && prev ? el('button', { type: 'button', textContent: `Start from ${y - 1}\u2019s`, onclick: () => { D.plans[y] = Object.assign({}, prev, { updated: new Date().toISOString() }); editingPlan = true; renderYears(); } }) : null),
-			el('div', { className: 'print-side' }, el('h3', { textContent: `Print ${y}` }), el('p', { className: 'small muted', textContent: 'A report of the year for APEGS: your details, requirements, activities, credits, claims, bank and plan, with a line to sign.' }), $('print')));
+			el('div', { className: 'print-side' }, el('h3', { textContent: `Report for ${y}` }), el('p', { className: 'small muted', textContent: 'A report of the year for APEGS: your details, requirements, activities, credits, claims, bank and plan, with a line to sign. Or the year\u2019s activities as a spreadsheet.' }), el('div', { className: 'row' }, $('print'), el('button', { type: 'button', id: 'year-csv', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Download CSV</span>', onclick: () => downloadCsv(Object.values(D.entries).filter(e => R.yearOf(e) === y), `cpd-activities-${y}.csv`) }))));
 		return [el('div', { className: 'yg-main' }, form), el('div', { className: 'yg-side' }, side)];
 	}
 
@@ -1106,13 +993,14 @@
 		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
 	});
 
-	$('export').addEventListener('click', () => {
+	function downloadCsv(entries, name) {
 		const cell = v => /[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-		const lines = [cols(S.COLUMNS)].concat(list().reverse().map(S.row));
-		const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `cpd-activities-${today()}.csv` });
+		const lines = [cols(S.COLUMNS)].concat(entries.sort((a, b) => a.date.localeCompare(b.date)).map(S.row));
+		const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: name });
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-	});
+	}
+	$('export').addEventListener('click', () => downloadCsv(list(), `cpd-activities-${today()}.csv`));
 
 	// ── A full backup: everything, to carry between computers ──
 
