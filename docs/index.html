@@ -171,12 +171,12 @@
 					<h3>Import</h3>
 					<p class="muted">Bring in APEGS's Annual Activity Tracker (.xlsx), one or several, or a CSV. You can also drop files anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how.</p>
 					<div class="row"><button type="button" id="import-pick">Choose files</button></div>
-					<input type="file" id="import-file" accept=".xlsx,.csv,.tsv,.txt,.xls,text/csv" multiple hidden>
+					<input type="file" id="import-file" accept=".json,.xlsx,.csv,.tsv,.txt,.xls,text/csv,application/json" multiple hidden>
 					</section>
 					<section class="part">
 					<h3>Backup</h3>
-					<p class="muted">Every activity on this device, as a spreadsheet file. It imports back as it is.</p>
-					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					<p class="muted"><b>Download backup</b> saves everything: activities, claims, CPD plans, your details and any special requirements. Import it on another computer to bring that one up to date. <b>Download CSV</b> is your activities as a spreadsheet.</p>
+					<div class="row"><button type="button" class="main" id="export-all">Download backup</button><button type="button" id="export">Download CSV</button></div>
 					</section>
 				</div>
 			</dialog>
@@ -236,11 +236,11 @@
 					<h3>Between two computers without sync</h3>
 					<p>If one computer can't reach your Google Sheet (a work network that blocks it), carry a backup across instead. Everything still saves on that computer as you go.</p>
 					<ol>
-						<li>On the computer you're leaving, tap <b>Download CSV</b> under Backup in Settings.</li>
-						<li>On the other one, import that file. New activities are added, and ones you changed replace the older version; nothing is doubled up.</li>
+						<li>On the computer you're leaving, tap <b>Download backup</b> under Backup in Settings.</li>
+						<li>On the other one, import that file (Settings, Import). You'll see what it would change first.</li>
 						<li>Do the same the other way before you next work on the first computer, so both stay current.</li>
 					</ol>
-					<p>The backup carries activities, not deletions: delete an activity on both computers. Your claims, plans and settings stay on each computer.</p>
+					<p>Everything comes across: activities (added, changed and deleted), CPD plans, what you claimed each year, special requirements and your details. Where something was changed on both computers, the newer version is kept. Importing the same backup twice, or an older one, changes nothing.</p>
 					<pre class="example">Date,Activity,Organizer,Category,Hours,Ethics
 2025-03-14,APEGS Ethics Module 2,APEGS,Formal Activity,1.5,Yes
 2025-04-02,Reading Economic Geology,,Informal Activity,3,</pre>

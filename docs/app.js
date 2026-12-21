@@ -15,6 +15,11 @@
 	let D;
 	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
 	D = Object.assign({ entries: {}, claims: {}, plans: {}, settings: {}, reqs: {}, queue: [], lastSync: 0 }, D || {});
+	// When settings, each year's claim and requirements last changed, and activities deleted:
+	// a full backup carries these, so the newer of two computers' versions wins
+	D.stamps = Object.assign({ settings: '', claims: {}, reqs: {} }, D.stamps || {});
+	D.deleted = D.deleted || {};
+	const stamp = (kind, y) => { const now = new Date().toISOString(); if (y === undefined) D.stamps[kind] = now; else D.stamps[kind][y] = now; };
 	let C = { url: '', key: '' };
 	try { C = Object.assign(C, JSON.parse(localStorage.getItem(SHEET))); } catch (e) {}
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
@@ -289,11 +294,13 @@
 		const e = D.entries[editing];
 		if (!e) return;
 		delete D.entries[e.id];
+		D.deleted[e.id] = new Date().toISOString();
 		queue({ type: 'delete', id: e.id });
 		clearForm();
 		renderAll();
 		sync();
 		say(`Deleted \u201c${e.title}\u201d.`, () => {
+			delete D.deleted[e.id];
 			D.entries[e.id] = e;
 			queue({ type: 'save', id: e.id });
 			renderAll();
@@ -451,12 +458,12 @@
 		const t = R.claimTotals(claim);
 		const note = L.recorded ? 'This is what you recorded as reported online.' : 'Suggested: what to report online, using your oldest banked credits first so the fewest expire. Save it once you\u2019ve reported it, or change it first.';
 		const buttons = editingClaim
-			? [el('button', { type: 'button', className: 'main', textContent: 'Save claim', onclick: () => { const c = {}; for (const [fy, cats] of Object.entries(claimDraft)) { const k = Object.fromEntries(Object.entries(cats).filter(([, v]) => v > 0)); if (Object.keys(k).length) c[fy] = k; } D.claims[y] = c; claimDraft = null; queue({ type: 'claims' }); renderYears(); sync(); } }),
+			? [el('button', { type: 'button', className: 'main', textContent: 'Save claim', onclick: () => { const c = {}; for (const [fy, cats] of Object.entries(claimDraft)) { const k = Object.fromEntries(Object.entries(cats).filter(([, v]) => v > 0)); if (Object.keys(k).length) c[fy] = k; } D.claims[y] = c; stamp('claims', y); claimDraft = null; queue({ type: 'claims' }); renderYears(); sync(); } }),
 				el('button', { type: 'button', textContent: 'Cancel', onclick: () => { claimDraft = null; renderYears(); } }),
 				el('button', { type: 'button', textContent: 'Use suggestion', onclick: () => { claimDraft = JSON.parse(JSON.stringify(R.suggest(L.req, L.avail, y))); renderYears(); } })]
-			: [el('button', { type: 'button', className: L.recorded ? '' : 'main', textContent: L.recorded ? 'Change' : 'Save as reported', onclick: () => { if (L.recorded) { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } else { D.claims[y] = JSON.parse(JSON.stringify(claim)); queue({ type: 'claims' }); renderYears(); sync(); } } }),
+			: [el('button', { type: 'button', className: L.recorded ? '' : 'main', textContent: L.recorded ? 'Change' : 'Save as reported', onclick: () => { if (L.recorded) { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } else { D.claims[y] = JSON.parse(JSON.stringify(claim)); stamp('claims', y); queue({ type: 'claims' }); renderYears(); sync(); } } }),
 				!L.recorded ? el('button', { type: 'button', textContent: 'Change', onclick: () => { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } }) : null,
-				L.recorded ? el('button', { type: 'button', className: 'quiet', textContent: 'Go back to the suggestion', onclick: () => { if (!confirm(`Forget what you recorded for ${y}, and go back to the suggestion?`)) return; delete D.claims[y]; queue({ type: 'claims' }); renderYears(); sync(); } }) : null];
+				L.recorded ? el('button', { type: 'button', className: 'quiet', textContent: 'Go back to the suggestion', onclick: () => { if (!confirm(`Forget what you recorded for ${y}, and go back to the suggestion?`)) return; delete D.claims[y]; stamp('claims', y); queue({ type: 'claims' }); renderYears(); sync(); } }) : null];
 		const block = el('section', { className: 'card' }, el('h3', { textContent: 'What to report online' }),
 			el('p', { className: 'small muted', textContent: note }),
 			el('div', { className: 'table-wrap' }, el('table', { className: 'grid claim' }, el('thead', {}, head), el('tbody', {}, ...body, totalsRow))),
@@ -644,6 +651,7 @@
 		if (joined && joined > today()) { $('details-status').textContent = 'The date you joined is in the future.'; return; }
 		D.settings = { name: $('set-name').value.trim(), number: $('set-number').value.trim(), designation: $('set-designation').value.trim(), joined };
 		editingDetails = false;
+		stamp('settings');
 		queue({ type: 'settings' });
 		showDetails();
 		const first = joined ? R.requirement(Number(joined.slice(0, 4)), D.settings, D.reqs) : null;
@@ -659,7 +667,7 @@
 		$('req-list').replaceChildren(...(ys.length ? ys.map(y => {
 			const r = D.reqs[y];
 			const b = el('button', { type: 'button', className: 'quiet', textContent: 'Remove' });
-			b.addEventListener('click', () => { delete D.reqs[y]; queue({ type: 'reqs' }); renderReqs(); renderAll(); sync(); });
+			b.addEventListener('click', () => { delete D.reqs[y]; stamp('reqs', y); queue({ type: 'reqs' }); renderReqs(); renderAll(); sync(); });
 			return el('li', {}, el('span', {}, el('b', { textContent: y }), ` ${fmt(r.credits)} credits, ${fmt(r.verifiable)} verifiable, ${fmt(r.categories)} categories${r.ethics === false ? ', no ethics' : ''}${r.reason ? `: ${r.reason}` : ''}`), b);
 		}) : [el('li', { className: 'muted', textContent: 'None. Every year uses the standard requirements.' })]));
 	}
@@ -669,6 +677,7 @@
 		if (c === '' || v === '' || k === '') { $('req-status').textContent = 'Fill in the credits, verifiable credits and categories.'; return; }
 		if (v > c) { $('req-status').textContent = 'Verifiable credits can\u2019t be more than the total.'; return; }
 		D.reqs[y] = { credits: c, verifiable: v, categories: k, ethics: $('req-ethics').checked, reason: $('req-reason').value.trim() };
+		stamp('reqs', y);
 		for (const id of ['req-year', 'req-credits', 'req-verifiable', 'req-categories', 'req-reason']) $(id).value = '';
 		$('req-ethics').checked = true;
 		$('req-status').textContent = `Saved for ${y}.`;
@@ -752,6 +761,77 @@
 		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 	});
 
+	// ── A full backup: everything, to carry between computers ──
+
+	$('export-all').addEventListener('click', () => {
+		const backup = { app: 'cpd-tracker', version: 1, exported: new Date().toISOString(), entries: D.entries, deleted: D.deleted, claims: D.claims, plans: D.plans, settings: D.settings, reqs: D.reqs, stamps: D.stamps };
+		const link = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' })), download: `cpd-backup-${today()}.json` });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// What a backup would change here. For each thing, the newer of the two versions wins:
+	// activities by when they were last changed or deleted, plans, claims and requirements by
+	// year, and your details as a whole.
+	function planMerge(b) {
+		const m = { add: [], update: [], remove: [], plans: {}, claims: {}, reqs: {}, settings: null };
+		const fields = ['date', 'end', 'title', 'org', 'location', 'lat', 'lng', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'];
+		const differs = (a, c) => fields.some(k => String(a[k] ?? '') !== String(c[k] ?? ''));
+		const keys = new Set(Object.values(D.entries).map(key));
+		for (const e of Object.values(b.entries || {})) {
+			if (!e || !e.id || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '') || !R.cat(e.cat)) continue;
+			const here = D.entries[e.id], gone = D.deleted[e.id];
+			if (here) { if ((e.updated || '') > (here.updated || '') && differs(here, e)) m.update.push(e); }
+			else if (gone && gone >= (e.updated || '')) continue;  // deleted here since
+			else if (!keys.has(key(e))) m.add.push(e);
+		}
+		for (const [id, when] of Object.entries(b.deleted || {})) {
+			const here = D.entries[id];
+			if (here && (here.updated || '') <= when) m.remove.push(id);
+		}
+		for (const [y, p] of Object.entries(b.plans || {})) {
+			const here = D.plans[y];
+			if (p && (!here || (p.updated || '') > (here.updated || ''))) m.plans[y] = p;
+		}
+		const byYear = (kind, theirs, ours) => {
+			const st = (b.stamps || {})[kind] || {};
+			for (const y of new Set([...Object.keys(theirs || {}), ...Object.keys(st)])) {
+				const t = st[y] || '', o = D.stamps[kind][y] || '';
+				if (t > o || (!t && !o && !(y in ours) && theirs[y])) m[kind][y] = { value: (theirs || {})[y], when: t };
+			}
+		};
+		byYear('claims', b.claims, D.claims);
+		byYear('reqs', b.reqs, D.reqs);
+		const s = b.settings || {}, sw = (b.stamps || {}).settings || '';
+		if (sw > (D.stamps.settings || '') && JSON.stringify(s) !== JSON.stringify(D.settings)) m.settings = { value: s, when: sw };
+		else if (!D.stamps.settings && !sw && ['name', 'number', 'designation', 'joined'].some(k => s[k] && !D.settings[k])) m.settings = { value: Object.assign({}, s, Object.fromEntries(Object.entries(D.settings).filter(([, v]) => v))), when: '' };
+		m.deleted = b.deleted || {};
+		return m;
+	}
+	function mergeText(m) {
+		const n = (k, one, many) => k ? (k === 1 ? one : `${k} ${many}`) : '';
+		const parts = [n(m.add.length, '1 new activity', 'new activities'), n(m.update.length, '1 changed activity', 'changed activities'), n(m.remove.length, '1 deleted activity', 'deleted activities'),
+			Object.keys(m.plans).length ? `your CPD plan for ${Object.keys(m.plans).sort().join(', ')}` : '',
+			Object.keys(m.claims).length ? `what you claimed for ${Object.keys(m.claims).sort().join(', ')}` : '',
+			Object.keys(m.reqs).length ? `requirements for ${Object.keys(m.reqs).sort().join(', ')}` : '',
+			m.settings ? 'your details' : ''].filter(Boolean);
+		return parts.length ? parts.join(', ').replace(/, ([^,]*)$/, ' and $1') : '';
+	}
+	function applyMerge(m) {
+		for (const e of m.add.concat(m.update)) { D.entries[e.id] = Object.assign({}, e, { credits: R.credits(e) }); queue({ type: 'save', id: e.id }, true); }
+		for (const id of m.remove) { delete D.entries[id]; queue({ type: 'delete', id }, true); }
+		for (const [id, when] of Object.entries(m.deleted)) if (!(D.deleted[id] >= when)) D.deleted[id] = when;
+		if (Object.keys(m.plans).length) { Object.assign(D.plans, m.plans); queue({ type: 'plans' }, true); }
+		for (const kind of ['claims', 'reqs']) {
+			for (const [y, c] of Object.entries(m[kind])) {
+				if (c.value === undefined) delete D[kind][y]; else D[kind][y] = c.value;
+				D.stamps[kind][y] = c.when;
+			}
+			if (Object.keys(m[kind]).length) queue({ type: kind }, true);
+		}
+		if (m.settings) { D.settings = Object.assign({}, m.settings.value); D.stamps.settings = m.settings.when; queue({ type: 'settings' }, true); }
+	}
+
 	// ── Importing ────────────────────────────────
 	// APEGS's Annual Activity Tracker (.xlsx), several at once, or a CSV of activities.
 
@@ -761,6 +841,17 @@
 		files = [...files].filter(Boolean);
 		if (!files.length) return;
 		showImport('Reading…');
+		// A full backup from this tracker: merged on its own
+		const full = files.find(f => /\.json$/i.test(f.name));
+		if (full) {
+			let b;
+			try { b = JSON.parse(await full.text()); } catch (e) { return showImport(`${full.name} isn\u2019t a backup I can read.`); }
+			if (!b || b.app !== 'cpd-tracker') return showImport(`${full.name} isn\u2019t a CPD Tracker backup.`);
+			const m = planMerge(b), text = mergeText(m);
+			if (!text) return showImport('Everything in that backup is already here, or older than what\u2019s here.');
+			pending = { merge: m };
+			return showImport(`From the backup of ${niceDate(String(b.exported).slice(0, 10))}: ${text}.`, 'Where something was changed in both places, the newer version is kept.', true);
+		}
 		const got = { entries: [], claims: {}, opening: [], settings: {}, years: new Set(), undated: 0, bad: [] };
 		for (const file of files) {
 			try {
@@ -860,6 +951,17 @@
 	}
 	$('import-go').addEventListener('click', () => {
 		if (!pending) return;
+		if (pending.merge) {
+			const text = mergeText(pending.merge);
+			applyMerge(pending.merge);
+			pending = null;
+			keep();
+			showImport(`Brought in ${text}.`, connected() ? 'It\u2019s syncing now.' : '');
+			renderAll();
+			if ($('set-name')) fillDetails();
+			sync();
+			return;
+		}
 		const now = new Date().toISOString();
 		for (const e of pending.entries) {
 			const entry = Object.assign({ id: uuid(), end: '', logged: now, updated: now }, e);
