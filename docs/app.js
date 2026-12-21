@@ -836,7 +836,7 @@
 			el('p', { className: 'p-sub', textContent: 'Annual activity record for APEGS' }),
 			// Who you are on the left, the year on the right
 			el('div', { className: 'p-details' },
-				el('table', {}, el('tbody', {}, tr(['Name', s.name || '']), tr(['Designation', s.designation || '']), tr(['Member number', s.number || '']))),
+				el('table', {}, el('tbody', {}, tr(['Name', s.name || '']), tr(['Designation', designationFor(y)]), tr(['Member number', s.number || '']))),
 				el('table', {}, el('tbody', {}, tr(['Reporting year', String(y)]), tr(['Job title', p.job || '']), tr(['Area of practice', p.area || ''])))),
 		];
 		if (L && L.req.member) {
@@ -971,25 +971,51 @@
 	// ── User: your details ───────────────────────
 
 	let editingDetails = false;
-	const DETAIL_IDS = ['set-name', 'set-number', 'set-designation', 'set-joined'];
+	const DETAIL_IDS = ['set-name', 'set-number', 'set-joined'];
+	// Designations over time, kept as lines of "date designation" (a line with no date: from the start)
+	const designations = text => String(text || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/); return m ? { from: m[1], name: m[2].trim() } : { from: '', name: l }; }).sort((a, b) => a.from.localeCompare(b.from));
+	// The designation you held in a year: the one in force on January 1, then any that started during it
+	function designationFor(y) {
+		const list = designations(D.settings.designation), start = `${y}-01-01`, end = `${y}-12-31`;
+		const before = list.filter(d => d.from <= start).pop(), during = list.filter(d => d.from > start && d.from <= end);
+		if (!before && during.length <= 1) return during.length ? during[0].name : '';  // the year you got your first
+		return (before ? [before.name] : []).concat(during.map(d => `${d.name} from ${d.from}`)).join(', then ');
+	}
+
+	function desRow(d) {
+		const name = el('input', { type: 'text', autocomplete: 'off', placeholder: 'P.Geo., P.Eng., GIT\u2026', value: d ? d.name : '' });
+		const from = el('input', { type: 'date', value: d ? d.from : '' });
+		const bin = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>', onclick: () => { row.remove(); } });
+		name.setAttribute('aria-label', 'Designation'); from.setAttribute('aria-label', 'From'); bin.setAttribute('aria-label', 'Remove this designation');
+		const row = el('div', { className: 'des-row' }, name, el('label', { className: 'des-from' }, el('span', { textContent: 'from' }), from), bin);
+		return row;
+	}
 	function fillDetails() {
 		const s = D.settings;
-		$('set-name').value = s.name || ''; $('set-number').value = s.number || ''; $('set-designation').value = s.designation || ''; $('set-joined').value = s.joined || '';
+		$('set-name').value = s.name || ''; $('set-number').value = s.number || ''; $('set-joined').value = s.joined || '';
+		const list = designations(s.designation);
+		$('des-rows').replaceChildren(...(list.length ? list : [null]).map(desRow));
 		editingDetails = !(s.name || s.number || s.joined);
 		showDetails();
 	}
 	function showDetails() {
 		const locked = !editingDetails;
 		for (const id of DETAIL_IDS) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
+		$('des-rows').querySelectorAll('input').forEach(i => { i.readOnly = locked; i.classList.toggle('locked', locked); });
+		$('des-rows').classList.toggle('locked', locked);
+		$('des-add').hidden = locked;
 		$('save-details').disabled = locked;
 		$('edit-details').disabled = !(D.settings.name || D.settings.number || D.settings.joined);
 		$('edit-details').textContent = editingDetails ? 'Cancel' : 'Edit';
 	}
+	$('des-add').addEventListener('click', () => { const r = desRow(null); $('des-rows').append(r); r.querySelector('input').focus(); });
 	$('edit-details').addEventListener('click', () => { if (editingDetails) { fillDetails(); editingDetails = false; showDetails(); } else { editingDetails = true; showDetails(); $('set-name').focus(); } $('details-status').textContent = ''; });
 	$('save-details').addEventListener('click', () => {
 		const joined = $('set-joined').value;
 		if (joined && joined > today()) { $('details-status').textContent = 'The date you joined is in the future.'; return; }
-		D.settings = { name: $('set-name').value.trim(), number: $('set-number').value.trim(), designation: $('set-designation').value.trim(), joined };
+		const des = [...$('des-rows').querySelectorAll('.des-row')].map(r => { const [n, f] = r.querySelectorAll('input'); return { name: n.value.trim(), from: f.value }; }).filter(d => d.name);
+		if (des.filter(d => !d.from).length > 1) { $('details-status').textContent = 'Give each designation after the first the date it started.'; return; }
+		D.settings = { name: $('set-name').value.trim(), number: $('set-number').value.trim(), designation: des.sort((a, b) => a.from.localeCompare(b.from)).map(d => (d.from ? d.from + ' ' : '') + d.name).join('\n'), joined };
 		editingDetails = false;
 		stamp('settings');
 		queue({ type: 'settings' });

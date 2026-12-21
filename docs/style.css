@@ -450,3 +450,16 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 .tool input.box-check:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .tool .reported label { display: inline; margin: 0; font-size: inherit; font-weight: 400; line-height: inherit; color: inherit; }
 .tool .reported td:nth-child(3) label { font-size: 0.95rem; color: var(--text-muted); }
+
+/* Designations over time, under User */
+.des-rows > * + * { margin-top: 0.5rem; }
+.des-row { display: flex; align-items: center; gap: 0.5rem; }
+.des-row > input { flex: 1 1 8rem; min-width: 0; }
+.des-from { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 11rem; margin: 0 !important; font-weight: 400 !important; }
+.des-from > span:first-child { color: var(--text-muted); }
+.des-from .iso-date, .des-from input { flex: 1; min-width: 0; }
+.tool .des-rows.locked button.icon-btn.icon-btn { display: none; }
+#des-add { margin-top: 0.6rem; }
+@media (max-width: 460px) { .des-row { flex-wrap: wrap; } .des-row > input { flex-basis: 100%; } }
+.tool .des-row label.des-from { display: flex; flex-direction: row; align-items: center; }
+.tool .des-row input { min-height: 48px; box-sizing: border-box; }

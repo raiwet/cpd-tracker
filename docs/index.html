@@ -197,9 +197,14 @@
 					<div><label for="set-name">Name</label><input id="set-name" type="text" autocomplete="name"></div>
 					<div class="two">
 						<div><label for="set-number">Member number</label><input id="set-number" type="text" autocomplete="off"></div>
-						<div><label for="set-designation">Designation <span class="muted" style="font-weight: 400">(optional)</span></label><input id="set-designation" type="text" autocomplete="off" placeholder="P.Geo., P.Eng., GIT…"></div>
+						<div><label for="set-joined">Joined APEGS</label><input id="set-joined" type="date"></div>
 					</div>
-					<div><label for="set-joined">Joined APEGS</label><input id="set-joined" type="date" style="max-width: 22rem"></div>
+					<div role="group" aria-labelledby="des-label">
+						<span class="label" id="des-label">Designation <span class="muted" style="font-weight: 400">(optional)</span></span>
+						<p class="hint muted">Add each one with the date it started, like GIT and later P.Geo. Each year's report prints the designation you held that year.</p>
+						<div class="des-rows" id="des-rows"></div>
+						<button type="button" class="link" id="des-add">Add a designation</button>
+					</div>
 					<div class="row"><button type="button" class="main" id="save-details">Save</button><button type="button" id="edit-details">Edit</button></div>
 					<p class="muted" id="details-status" role="status"></p>
 					</section>
@@ -292,6 +297,7 @@
 					<section class="part">
 					<h3>Printing</h3>
 					<p>Under Reporting, pick a year and tap <b>Print or save as PDF</b>. It makes a report with your details, requirements, every activity, credits by category, what you claimed and banked, your plan, and a line to sign. To save a PDF, choose Save as PDF (or Microsoft Print to PDF) in the print window.</p>
+					<p>Each report shows the designation you held that year. Under <b>User</b>, add each designation with the date it started (GIT, then P.Geo., say); a year you changed partway through shows both.</p>
 					<p><b>Print evidence list</b> is for an audit: each verifiable activity that year, the document that proves it, and a box to tick once it's attached. A red <b>!</b> beside an activity in Activities means it's verifiable and no evidence is noted yet.</p>
 					</section>
 					<section class="part">
