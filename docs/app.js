@@ -271,7 +271,7 @@
 		renderAll();
 	}
 	function go(v) { document.querySelector(`[name=view][value=${v}]`).checked = true; showView(); }
-	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', () => { backTo = null; showView(); }));  // tapping a tab yourself: no going back afterwards
 
 	// One year for the whole page: the summary beside Log, Activities and Years all show it
 	let showYear = thisYear();
@@ -395,9 +395,25 @@
 		fit($('notes'));
 		showForm();
 	}
+	// Editing or adding from Activities: back to the same place there afterwards
+	let backTo = null;
+	const fromActivities = () => { if (view() === 'history') backTo = { y: scrollY }; };
+	function goBack(id) {
+		if (!backTo) return false;
+		const y = backTo.y;
+		backTo = null;
+		go('history');
+		requestAnimationFrame(() => {
+			scrollTo(0, y);
+			const row = id && document.querySelector(`#view-history [data-id="${id}"]`);
+			if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); if (row.getBoundingClientRect().bottom > innerHeight || row.getBoundingClientRect().top < 0) row.scrollIntoView({ block: 'center' }); }
+		});
+		return true;
+	}
 	function edit(id) {
 		const e = D.entries[id];
 		if (!e) return;
+		fromActivities();
 		go('log');
 		editing = id;
 		$('date').value = e.date; $('end').value = e.end || ''; $('title').value = e.title; $('org').value = e.org || '';
@@ -437,7 +453,7 @@
 		if (old && R.carriedFor(old)) { e.kind = old.kind; e.credits = hours > 0 ? hours : old.credits; e.hours = ''; }
 		e.credits = R.credits(e);
 		const same = (a, b) => ['date', 'end', 'title', 'org', 'location', 'lat', 'lng', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
-		if (old && same(old, e)) { clearForm(true); return; }  // nothing changed
+		if (old && same(old, e)) { clearForm(true); goBack(e.id); return; }  // nothing changed
 		D.entries[e.id] = e;
 		queue({ type: 'save', id: e.id });
 		const joined = D.settings.joined;
@@ -446,12 +462,13 @@
 		renderYearSelect();
 		renderLogSummary();
 		sync();
+		goBack(e.id);
 	});
-	$('cancel').addEventListener('click', () => { clearForm(); say(''); });
+	$('cancel').addEventListener('click', () => { clearForm(); say(''); goBack(); });
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
 		if (!e) return;
-		askDelete(e, () => { clearForm(); removeEntry(e); });
+		askDelete(e, () => { clearForm(); goBack(); removeEntry(e); });
 	});
 	// Ask first: what it is, and that it can be undone for a few seconds
 	let onDelete = null;
@@ -513,7 +530,7 @@
 		b.setAttribute('aria-label', `Edit ${e.title}`);
 		b.addEventListener('click', () => edit(e.id));
 		const proof = e.verif ? el('p', { className: 'small' }, el('span', { className: 'muted', textContent: 'Evidence: ' }), isLink(e.verif) ? el('a', { href: e.verif.trim(), target: '_blank', rel: 'noopener', textContent: e.verif.trim().replace(/^https?:\/\//, '').slice(0, 60) }) : e.verif) : (c.verifiable ? el('p', { className: 'small muted', textContent: 'No evidence noted yet.' }) : null);
-		return el('article', { className: 'act' },
+		const card = el('article', { className: 'act' },
 			el('div', { className: 'act-head' },
 				el('div', {}, el('span', { className: 'muted', textContent: niceDate(e.date) + (e.end && e.end !== e.date ? ` to ${niceDate(e.end)}` : '') }), el('span', { className: 'tag' + (c.verifiable ? ' ver' : ''), textContent: c.short }), e.ethics ? el('span', { className: 'tag eth', textContent: 'Ethics' }) : null),
 				b),
@@ -522,7 +539,17 @@
 			placeLine(e),
 			proof,
 			e.notes ? el('p', { className: 'small notes', textContent: e.notes }) : null);
+		card.dataset.id = e.id;
+		return card;
 	}
+	$('add-new').addEventListener('click', () => {
+		fromActivities();
+		clearForm();
+		go('log');
+		if (showYear !== thisYear()) $('date').value = '';  // a past year: pick the day
+		scrollTo({ top: 0 });
+		$('title').focus();
+	});
 	const layout = () => document.querySelector('[name=layout]:checked').value;
 	try { const l = localStorage.getItem('cpd-layout'); if (l) document.querySelector(`[name=layout][value=${l}]`).checked = true; } catch (e) {}
 	document.querySelectorAll('[name=layout]').forEach(r => r.addEventListener('change', () => { try { localStorage.setItem('cpd-layout', layout()); } catch (e) {} renderHistory(); }));
@@ -595,7 +622,7 @@
 		b1.addEventListener('click', () => edit(e.id));
 		b2.addEventListener('click', () => askDelete(e, () => removeEntry(e)));
 		const k = R.kind(e.kind);
-		return el('tr', {},
+		const tr = el('tr', {},
 			el('td', {}, e.title, k ? el('div', { className: 'small muted', textContent: k.name }) : null),
 			el('td', { textContent: e.org || '' }),
 			el('td', { className: 'date' }, e.date, e.end && e.end !== e.date ? el('div', { className: 'small muted', textContent: `to ${e.end}` }) : null),
@@ -603,6 +630,8 @@
 			el('td', { className: 'num credits', textContent: fmt(R.credits(e)) }),
 			c.verifiable ? el('td', { className: 'eth', textContent: e.ethics ? '\u2713' : '' }) : null,
 			el('td', { className: 'tools' }, b1, b2));
+		tr.dataset.id = e.id;
+		return tr;
 	}
 
 	// ── Years ────────────────────────────────────
