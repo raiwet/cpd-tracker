@@ -373,12 +373,7 @@
 		} else p.append(e.location);
 		return p;
 	}
-	// Places you've used, newest first, as suggestions
-	function renderPlaces() {
-		const seen = [];
-		for (const e of Object.values(D.entries).sort((a, b) => b.date.localeCompare(a.date))) if (e.location && !seen.includes(e.location)) seen.push(e.location);
-		$('places').replaceChildren(...seen.slice(0, 20).map(p => el('option', { value: p })));
-	}
+
 
 	function clearForm(keepDate) {
 		editing = null;
@@ -1289,7 +1284,6 @@
 	// ── Starting up ──────────────────────────────
 
 	function renderAll() {
-		renderPlaces();
 		$('print-sheet').replaceChildren();
 		if ($('settings').open) { if (!editingDetails) fillDetails(); }
 		renderYearSelect();

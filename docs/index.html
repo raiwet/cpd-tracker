@@ -54,11 +54,10 @@
 				<div>
 					<label for="location">Location <span class="muted" style="font-weight: 400">(optional)</span></label>
 					<div class="place-row">
-						<input id="location" type="text" list="places" maxlength="120" autocomplete="off" placeholder="Regina, Saskatchewan, or Online">
+						<input id="location" type="text" maxlength="120" autocomplete="off" placeholder="Regina, Saskatchewan, or Online">
 						<button type="button" id="locate" aria-label="Fill in where I am"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button>
 					</div>
 					<p class="small muted" id="locate-status" role="status"></p>
-					<datalist id="places"></datalist>
 				</div>
 				<div role="group" aria-labelledby="cat-label">
 					<span class="label" id="cat-label">Category</span>
@@ -263,7 +262,7 @@
 					<section class="part">
 					<h3>Logging</h3>
 					<p>APEGS wants the date, a clear description, the organizer, the hours and credits, and the category for each activity. A clear description says what it was: "Reading the Journal of Structural Geology", not "reading". Log it in the year it happened; split anything that runs past December 31.</p>
-					<p><b>Location</b> is optional: type a place, like Regina or Online, pick one you've used, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town on OpenStreetMap, only when you tap it. Pinned places get a map link, and Activities search finds them.</p>
+					<p><b>Location</b> is optional: type a place, like Regina or Online, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town on OpenStreetMap, only when you tap it. Pinned places get a map link, and Activities search finds them.</p>
 					<p>For verifiable activities, note the evidence: what it is and where you keep it, or a link to it. You can find anything still missing evidence in Activities.</p>
 					<p><b>The year</b> beside the tabs picks the year for the whole page: the summary beside Log, Activities and Reporting.</p>
 					<p><b>Activities</b> shows the year as a <b>List</b>, or as a <b>Table</b> laid out like APEGS's Annual Activity Tracker: one table per category, with totals and a credit summary. The pencil opens an activity in the form to change it; the bin deletes it, with Undo.</p>
