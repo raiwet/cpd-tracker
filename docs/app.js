@@ -619,8 +619,8 @@
 		const status = allMet ? 'Requirements met' : past ? 'Requirements not met' : 'In progress';
 		const part = (cls, ...kids) => el('div', { className: cls }, ...kids.filter(Boolean));
 		box.replaceChildren(el('div', { className: 'year-grid' },
+			el('div', { className: 'yg-full year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'status' + (allMet ? ' ok' : past ? ' bad' : ''), textContent: status })),
 			part('yg-main',
-				el('div', { className: 'year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'status' + (allMet ? ' ok' : past ? ' bad' : ''), textContent: status })),
 				el('p', { className: 'muted small' }, [L.req.why, `Needs ${fmt(L.req.credits)} credits (${fmt(L.req.verifiable)} verifiable)${L.req.categories ? ` in ${L.req.categories} categories` : ''}${L.req.ethics ? ', and an hour of verifiable ethics' : ''}.`, showYear === thisYear() ? `Report it online by January 31, ${showYear + 1}.` : ''].filter(Boolean).join(' ')),
 				meters(L),
 				change,
