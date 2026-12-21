@@ -1,0 +1,825 @@
+(function () {
+	const $ = id => document.getElementById(id);
+	const STORE = 'cpd-tracker', SHEET = 'cpd-sheet';
+	const today = () => new Date().toLocaleDateString('en-CA');
+	const thisYear = () => Number(today().slice(0, 4));
+	const niceDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return e; };
+	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
+	const fmt = R.fmt, plural = (n, one, many) => `${fmt(n)} ${Number(n) === 1 ? one : many}`;
+	const isLink = s => /^https?:\/\/\S+$/i.test(String(s).trim());
+
+	// ── What's kept on this device ───────────────
+
+	let D;
+	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+	D = Object.assign({ entries: {}, claims: {}, plans: {}, settings: {}, reqs: {}, queue: [], lastSync: 0 }, D || {});
+	let C = { url: '', key: '' };
+	try { C = Object.assign(C, JSON.parse(localStorage.getItem(SHEET))); } catch (e) {}
+	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
+	const keepSheet = () => { try { localStorage.setItem(SHEET, JSON.stringify(C)); } catch (e) {} };
+	// Activities save one by one; claims, plans, settings and requirements are each saved as a whole
+	function queue(op, later) {
+		D.queue = D.queue.filter(o => op.id ? o.id !== op.id : o.type !== op.type);
+		D.queue.push(op);
+		if (!later) keep();
+	}
+	const list = () => Object.values(D.entries).sort((a, b) => b.date.localeCompare(a.date) || (b.updated || '').localeCompare(a.updated || ''));
+
+	// ── Syncing with the Sheet ───────────────────
+
+	let syncing = false, again = false, problem = '';
+	const connected = () => !!(C.url && C.key);
+	const cols = c => c.map(x => x[0]), formats = c => c.map(x => x[1]);
+	function toSheet(op) {
+		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: S.ACTIVITIES, headers: cols(S.COLUMNS), formats: formats(S.COLUMNS), rows: [S.row(D.entries[op.id])] };
+		if (op.type === 'delete') return { action: 'delete', table: S.ACTIVITIES, id: 'Entry ID', ids: [op.id] };
+		if (op.type === 'claims') return { action: 'replace', table: S.CLAIMS, headers: cols(S.CLAIM_COLUMNS), formats: formats(S.CLAIM_COLUMNS), rows: S.claimRows(D.claims) };
+		if (op.type === 'plans') return { action: 'replace', table: S.PLANS, headers: cols(S.PLAN_COLUMNS), formats: formats(S.PLAN_COLUMNS), rows: S.planRows(D.plans) };
+		if (op.type === 'settings') return { action: 'replace', table: S.SETTINGS, headers: cols(S.SETTING_COLUMNS), formats: formats(S.SETTING_COLUMNS), rows: S.settingRows(D.settings) };
+		if (op.type === 'reqs') return { action: 'replace', table: S.REQUIREMENTS, headers: cols(S.REQ_COLUMNS), formats: formats(S.REQ_COLUMNS), rows: S.reqRows(D.reqs) };
+	}
+
+	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
+	const reach = (url, options) => fetch(url, options).catch(() => { throw new Error(navigator.onLine ? 'unreachable' : 'offline'); });
+	async function sync() {
+		if (!connected()) return showSync();
+		if (syncing) { again = true; return; }
+		syncing = true;
+		problem = '';
+		showSync();
+		const sent = D.queue.slice();
+		try {
+			// Every save goes in one batch, so a big import is one quick request
+			const ops = sent.map(toSheet).filter(Boolean), saves = ops.filter(o => o.action === 'save');
+			const batch = saves.length ? [Object.assign({}, saves[0], { rows: saves.flatMap(o => o.rows) })] : [];
+			const tables = [S.ACTIVITIES, S.CLAIMS, S.PLANS, S.SETTINGS, S.REQUIREMENTS];
+			const answer = await reach(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: batch.concat(ops.filter(o => o.action !== 'save')), pull: tables }) }).then(r => r.json());
+			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
+			D.queue = D.queue.filter(op => !sent.includes(op));
+			const t = answer.tables, waiting = type => D.queue.some(op => op.type === type);
+			const fresh = S.entriesFrom(t[S.ACTIVITIES]);
+			for (const op of D.queue) {
+				if (op.type === 'save' && D.entries[op.id]) fresh[op.id] = D.entries[op.id];
+				if (op.type === 'delete') delete fresh[op.id];
+			}
+			D.entries = fresh;
+			// A new Sheet gets what's on this device; otherwise the Sheet's copy wins
+			const take = (type, table, from, key) => {
+				const got = t[table] && t[table].rows && t[table].rows.length ? from(t[table]) : null;
+				if (waiting(type)) return;
+				if (got) D[key] = got;
+				else if (Object.keys(D[key]).length) { queue({ type }, true); again = true; }
+			};
+			take('claims', S.CLAIMS, S.claimsFrom, 'claims');
+			take('plans', S.PLANS, S.plansFrom, 'plans');
+			take('settings', S.SETTINGS, S.settingsFrom, 'settings');
+			take('reqs', S.REQUIREMENTS, S.reqsFrom, 'reqs');
+			D.lastSync = Date.now();
+			keep();
+			renderAll();
+		} catch (err) {
+			problem = err instanceof SyntaxError ? 'not data' : err.message || 'something went wrong';  // SyntaxError: a web page came back, not data
+			if (!['key', 'offline', 'unreachable', 'not data'].includes(problem)) console.error(err);
+		} finally {
+			syncing = false;
+			showSync();
+			if (again) { again = false; sync(); }
+		}
+	}
+
+	function showSync() {
+		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
+		let text;
+		if (!connected()) text = 'Saved on this device only. Turn on sync in Settings.';
+		else if (syncing) text = 'Syncing…';
+		else if (problem === 'key') text = 'Not syncing: the key is wrong. Check it in Settings.';
+		else if (problem === 'not data') text = 'Not syncing: the address sent back a web page, not data. Check that it ends in /exec and the script is deployed with access for Anyone.';
+		else if (problem === 'unreachable') text = 'Couldn\u2019t sync. Check the address in Settings, and that the script is deployed with access for Anyone.';
+		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
+		else if (problem) text = `Couldn't sync: ${problem}.`;
+		else text = waiting ? `${changes} waiting to sync.` : 'Synced.';
+		$('sync').textContent = text;
+		showNudge();
+	}
+
+	// ── Working out each year ────────────────────
+
+	const firstYear = () => {
+		const ys = Object.values(D.entries).map(R.yearOf).concat(Object.keys(D.claims).map(Number));
+		const joined = /^\d{4}/.test(D.settings.joined || '') ? Number(D.settings.joined.slice(0, 4)) : 0;
+		return Math.min(joined || thisYear(), ...ys, thisYear());
+	};
+	const lastYear = () => Math.max(thisYear(), ...Object.values(D.entries).map(R.yearOf));
+	const ledger = () => R.ledger(Object.values(D.entries), D.settings, D.reqs, D.claims, lastYear());
+
+	// ── Views ────────────────────────────────────
+
+	const view = () => document.querySelector('[name=view]:checked').value;
+	function showView() {
+		for (const v of ['log', 'history', 'years']) $('view-' + v).hidden = view() !== v;
+		renderAll();
+	}
+	function go(v) { document.querySelector(`[name=view][value=${v}]`).checked = true; showView(); }
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
+
+	// ── Log an activity ──────────────────────────
+
+	let editing = null;
+	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo.
+	let toastTimer;
+	function say(text, undo) {
+		if (!text) return;  // nothing to say: let any message finish on its own
+		const t = $('toast');
+		clearTimeout(toastTimer);
+		$('toast-text').textContent = text;
+		$('toast-undo').hidden = !undo;
+		$('toast-undo').onclick = () => { hide(); undo(); };
+		// An open pop-up blocks taps outside it, so the toast goes inside the top one (or back under the page)
+		const host = [...document.querySelectorAll('dialog[open]')].pop() || $('toast-home');
+		if (t.parentElement !== host) { t.classList.remove('show'); host.append(t); }
+		requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('show')));
+		const hide = () => t.classList.remove('show');
+		toastTimer = setTimeout(hide, Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
+	}
+	const catNow = () => (document.querySelector('[name=cat]:checked') || {}).value || '';
+
+	$('cats').replaceChildren(...R.CATS.map(c => el('label', {}, el('input', { type: 'radio', name: 'cat', value: c.id }), el('span', { textContent: c.short }))));
+	$('kind').replaceChildren(el('option', { value: '', textContent: 'What kind?' }), ...R.KINDS.map(k => el('option', { value: k.id, textContent: k.perHour ? `${k.name} (1 per hour)` : `${k.name} (${k.credits}${k.cap ? `, at most ${k.cap} a year` : ''})` })));
+
+	// The form shows what fits the category: hours, or the kind of publication; ethics only for verifiable ones
+	function showForm() {
+		const c = R.cat(catNow()), k = R.kind($('kind').value);
+		$('cat-hint').textContent = c ? `${c.verifiable ? 'Verifiable. ' : 'Not verifiable. '}${c.hint}` : 'Pick the category that fits. The Guide explains each one.';
+		$('kind-box').hidden = !c || c.id !== 'technical';
+		const fixed = c && c.id === 'technical' && k && !k.perHour;
+		$('hours-label').textContent = fixed ? 'Hours (optional)' : 'Hours';
+		$('ethics-box').hidden = !c || !c.verifiable;
+		if (c && !c.verifiable) $('ethics').checked = false;
+		$('verif-label').firstChild.textContent = c && !c.verifiable ? 'Notes on proof ' : 'Proof of completion ';
+		const e = formEntry();
+		$('credits-line').textContent = c ? (R.credits(e) ? `${plural(R.credits(e), 'credit', 'credits')}${fixed ? ` for a ${k.name.toLowerCase()}` : ''}${k && k.cap ? `, at most ${k.cap} a year` : ''}.` : (c.id === 'technical' && !k ? 'Pick what kind, for its credits.' : 'Fill in the hours for its credits.')) : '';
+	}
+	const formEntry = () => ({ cat: catNow(), kind: catNow() === 'technical' ? $('kind').value : '', hours: R.num($('hours').value), credits: R.num($('hours').value) });
+	document.querySelectorAll('[name=cat]').forEach(r => r.addEventListener('change', showForm));
+	for (const id of ['kind', 'hours']) $(id).addEventListener('input', showForm);
+	$('notes').addEventListener('input', () => fit($('notes')));
+
+	function clearForm(keepDate) {
+		editing = null;
+		if (!keepDate) $('date').value = today();
+		for (const id of ['end', 'title', 'org', 'hours', 'verif', 'notes']) $(id).value = '';
+		$('kind').value = '';
+		$('ethics').checked = false;
+		document.querySelectorAll('[name=cat]').forEach(r => { r.checked = false; });
+		$('save').textContent = 'Add activity';
+		$('cancel').hidden = $('delete-row').hidden = true;
+		$('editing').hidden = true;
+		fit($('notes'));
+		showForm();
+	}
+	function edit(id) {
+		const e = D.entries[id];
+		if (!e) return;
+		go('log');
+		editing = id;
+		$('date').value = e.date; $('end').value = e.end || ''; $('title').value = e.title; $('org').value = e.org || '';
+		document.querySelectorAll('[name=cat]').forEach(r => { r.checked = r.value === e.cat; });
+		$('kind').value = e.kind || '';
+		$('hours').value = R.carriedFor(e) ? e.credits : e.hours === '' || e.hours === undefined ? (e.cat === 'technical' && !e.kind ? e.credits || '' : '') : e.hours;
+		$('ethics').checked = !!e.ethics; $('verif').value = e.verif || ''; $('notes').value = e.notes || '';
+		$('save').textContent = 'Save changes';
+		$('cancel').hidden = $('delete-row').hidden = false;
+		$('editing').hidden = false;
+		$('editing-text').textContent = `Editing ${e.title}.`;
+		say('');
+		requestAnimationFrame(() => fit($('notes')));
+		showForm();
+		scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	$('save').addEventListener('click', () => {
+		const date = $('date').value, end = $('end').value, title = $('title').value.trim(), cat = catNow(), hours = R.num($('hours').value);
+		const k = R.kind($('kind').value), fixed = cat === 'technical' && k && !k.perHour;
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return say('Pick the date it happened.');
+		if (end && end < date) return say('The end date is before the start.');
+		if (!title) { $('title').focus(); return say('Describe the activity, like "APEGS Ethics Module 2: Conflict of Interest".'); }
+		if (!cat) return say('Pick a category.');
+		const carried = editing && R.carriedFor(D.entries[editing]);
+		if (cat === 'technical' && !k && !carried && !(editing && D.entries[editing].cat === 'technical' && !D.entries[editing].kind)) return say('Pick what kind of publication, patent or code work it is.');
+		if (!fixed && !carried && !(hours > 0)) { $('hours').focus(); return say('Fill in the hours. One hour is one credit.'); }
+		const old = editing && D.entries[editing], now = new Date().toISOString();
+		const e = {
+			id: editing || uuid(), date, end, title, org: $('org').value.trim(), cat, kind: cat === 'technical' ? (k ? k.id : '') : '',
+			hours: hours > 0 ? hours : '', credits: '', ethics: R.cat(cat).verifiable && $('ethics').checked,
+			verif: $('verif').value.trim(), notes: $('notes').value.trim(), logged: old ? old.logged : now, updated: now,
+		};
+		if (cat === 'technical' && !k && old) e.credits = old.credits;  // imported, kind unknown: keep its credits
+		if (old && R.carriedFor(old)) { e.kind = old.kind; e.credits = hours > 0 ? hours : old.credits; e.hours = ''; }
+		e.credits = R.credits(e);
+		const same = (a, b) => ['date', 'end', 'title', 'org', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+		if (old && same(old, e)) { clearForm(true); return; }  // nothing changed
+		D.entries[e.id] = e;
+		queue({ type: 'save', id: e.id });
+		const joined = D.settings.joined;
+		say((old ? 'Changes saved.' : `Added: ${plural(e.credits, 'credit', 'credits')} of ${R.cat(cat).short.toLowerCase()} in ${R.yearOf(e)}.`) + (joined && date < joined ? ' It\u2019s before you joined APEGS, so it won\u2019t count.' : ''));
+		clearForm(true);
+		renderLogSummary();
+		sync();
+	});
+	$('cancel').addEventListener('click', () => { clearForm(); say(''); });
+	$('delete').addEventListener('click', () => {
+		const e = D.entries[editing];
+		if (!e) return;
+		delete D.entries[e.id];
+		queue({ type: 'delete', id: e.id });
+		clearForm();
+		renderAll();
+		sync();
+		say(`Deleted \u201c${e.title}\u201d.`, () => {
+			D.entries[e.id] = e;
+			queue({ type: 'save', id: e.id });
+			renderAll();
+			sync();
+			say('It\u2019s back.');
+		});
+	});
+
+	// A line under the form: where this year stands
+	function renderLogSummary() {
+		const y = thisYear(), L = ledger()[y];
+		if (!L || !L.req.member) { $('log-summary').replaceChildren(); return; }
+		$('log-summary').replaceChildren(el('p', {}, el('b', { textContent: `${y} so far: ` }), `${fmt(L.earnedTotal)} credits earned. `, el('a', { href: '#', textContent: 'See the year', onclick: e => { e.preventDefault(); showYear = y; go('years'); } })));
+		$('log-summary').append(meters(L, true));
+	}
+
+	// ── History ──────────────────────────────────
+
+	let count = 50;
+	function renderFilters() {
+		const ys = [...new Set(Object.values(D.entries).map(R.yearOf))].sort((a, b) => b - a), pick = $('filter-year').value;
+		$('filter-year').replaceChildren(el('option', { value: '', textContent: 'All years' }), ...ys.map(y => el('option', { value: y, textContent: y, selected: String(y) === pick })));
+		if (!$('filter-cat').options.length) $('filter-cat').replaceChildren(el('option', { value: '', textContent: 'Any category' }), el('option', { value: 'verifiable', textContent: 'Any verifiable' }), ...R.CATS.map(c => el('option', { value: c.id, textContent: c.short })), el('option', { value: 'ethics', textContent: 'Ethics' }), el('option', { value: 'noproof', textContent: 'Verifiable, missing proof' }));
+	}
+	function matches() {
+		const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean), y = $('filter-year').value, c = $('filter-cat').value;
+		return list().filter(e => {
+			if (y && String(R.yearOf(e)) !== y) return false;
+			const cc = R.cat(e.cat);
+			if (c === 'verifiable' && !cc.verifiable) return false;
+			if (c === 'ethics' && !e.ethics) return false;
+			if (c === 'noproof' && (!cc.verifiable || e.verif)) return false;
+			if (c && !['verifiable', 'ethics', 'noproof'].includes(c) && e.cat !== c) return false;
+			const hay = [e.title, e.org, e.verif, e.notes, cc.name].join(' ').toLowerCase();
+			return words.every(w => hay.includes(w));
+		});
+	}
+	function entryCard(e) {
+		const c = R.cat(e.cat), k = R.kind(e.kind);
+		const b = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
+		b.setAttribute('aria-label', `Edit ${e.title}`);
+		b.addEventListener('click', () => edit(e.id));
+		const proof = e.verif ? el('p', { className: 'small' }, el('span', { className: 'muted', textContent: 'Proof: ' }), isLink(e.verif) ? el('a', { href: e.verif.trim(), target: '_blank', rel: 'noopener', textContent: e.verif.trim().replace(/^https?:\/\//, '').slice(0, 60) }) : e.verif) : (c.verifiable ? el('p', { className: 'small muted', textContent: 'No proof noted yet.' }) : null);
+		return el('article', { className: 'act' },
+			el('div', { className: 'act-head' },
+				el('div', {}, el('span', { className: 'muted', textContent: niceDate(e.date) + (e.end && e.end !== e.date ? ` to ${niceDate(e.end)}` : '') }), el('span', { className: 'tag' + (c.verifiable ? ' ver' : ''), textContent: c.short }), e.ethics ? el('span', { className: 'tag eth', textContent: 'Ethics' }) : null),
+				b),
+			el('b', { className: 'act-title', textContent: e.title }),
+			el('p', { className: 'small' }, [e.org, R.carriedFor(e) ? `Banked going into ${R.carriedFor(e)}` : k ? k.name : '', `${plural(R.credits(e), 'credit', 'credits')}${e.hours && !(k && !k.perHour) ? '' : (e.hours ? ` · ${e.hours} h` : '')}`].filter(Boolean).join(' · ')),
+			proof,
+			e.notes ? el('p', { className: 'small notes', textContent: e.notes }) : null);
+	}
+	function renderHistory() {
+		renderFilters();
+		const all = matches(), shown = all.slice(0, count), out = [];
+		const filtering = $('search').value.trim() || $('filter-year').value || $('filter-cat').value;
+		$('found').textContent = filtering ? `${all.length === 1 ? '1 activity' : all.length + ' activities'}, ${plural(R.round(all.reduce((n, e) => n + R.credits(e), 0)), 'credit', 'credits')}.` : '';
+		let year = 0;
+		for (const e of shown) {
+			if (R.yearOf(e) !== year) {
+				year = R.yearOf(e);
+				const inYear = all.filter(x => R.yearOf(x) === year);
+				out.push(el('h2', { className: 'year-name' }, String(year), el('span', { className: 'muted', textContent: ` ${plural(R.round(inYear.reduce((n, x) => n + R.credits(x), 0)), 'credit', 'credits')}` })));
+			}
+			out.push(entryCard(e));
+		}
+		$('history').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: Object.keys(D.entries).length ? 'Nothing matches.' : 'Nothing logged yet. Add an activity, or import your APEGS tracker in Settings.' })]));
+		$('more').hidden = all.length <= count;
+	}
+	let searchTimer;
+	$('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { count = 50; renderHistory(); }, 150); });
+	for (const id of ['filter-year', 'filter-cat']) $(id).addEventListener('change', () => { count = 50; renderHistory(); });
+	$('more').addEventListener('click', () => { count += 50; renderHistory(); });
+
+	// ── Years ────────────────────────────────────
+
+	let showYear = thisYear(), claimDraft = null;  // claimDraft: the claim being changed, until saved
+	function meters(L, compact) {
+		const r = L.req, t = L.totals, rows = [];
+		const row = (label, have, need, ok, unit) => el('div', { className: 'meter-row' + (ok ? ' ok' : '') },
+			el('span', { className: 'meter-label', textContent: label }),
+			el('span', { className: 'meter' }, el('i', { style: `width: ${need ? Math.min(100, have / need * 100) : 100}%` })),
+			el('span', { className: 'meter-value', textContent: `${fmt(have)} of ${fmt(need)}${unit || ''}` }),
+			el('span', { className: 'meter-check', textContent: ok ? '\u2713' : '' }));
+		rows.push(row('Credits', t.total, r.credits, L.met.credits));
+		rows.push(row('Verifiable', t.verifiable, r.verifiable, L.met.verifiable));
+		if (r.categories) rows.push(row('Categories', t.categories, r.categories, L.met.categories));
+		if (r.ethics) rows.push(row('Ethics', L.ethicsHours, 1, L.met.ethics, ' h'));
+		return el('div', { className: 'meters' + (compact ? ' compact' : '') }, ...rows);
+	}
+	function renderYears() {
+		const all = ledger(), first = firstYear(), last = lastYear();
+		if (showYear < first || showYear > last) showYear = thisYear();
+		$('year-pick').replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => last - i).map(y => {
+			const L = all[y];
+			const done = L && L.req.member && Object.values(L.met).every(Boolean);
+			return el('label', {}, el('input', { type: 'radio', name: 'year', value: y, checked: y === showYear }), el('span', { textContent: String(y) + (done ? ' \u2713' : '') }));
+		}));
+		const L = all[showYear];
+		const box = $('year-body');
+		if (!L || !L.req.member) { box.replaceChildren(el('p', { className: 'muted', textContent: L ? L.req.why + ' Nothing is needed this year.' : 'Nothing for this year.' })); return; }
+		const past = showYear < thisYear(), allMet = Object.values(L.met).every(Boolean);
+		const status = allMet ? 'Requirements met' : past ? 'Requirements not met' : 'In progress';
+		box.replaceChildren(...[
+			el('div', { className: 'year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'badge' + (allMet ? ' ok' : past ? ' bad' : ''), textContent: status })),
+			el('p', { className: 'muted small', textContent: [L.req.why, `Needs ${fmt(L.req.credits)} credits (${fmt(L.req.verifiable)} verifiable)${L.req.categories ? ` in ${L.req.categories} categories` : ''}${L.req.ethics ? ', and an hour of verifiable ethics' : ''}.`, showYear === thisYear() ? `Report it online by January 31, ${showYear + 1}.` : ''].filter(Boolean).join(' ') }),
+			meters(L),
+			L.carried ? el('p', { className: 'small muted', textContent: `Includes credits carried over from the APEGS tracker. They count only from the year it says they were still banked going into.` }) : null,
+			L.req.ethics && !L.met.ethics ? el('p', { className: 'warn', textContent: `No verifiable ethics hour yet${L.ethicsHours ? ` (${fmt(L.ethicsHours)} h so far)` : ''}. Tick "Ethics" on a verifiable activity, like an APEGS ethics module.` }) : null,
+			earnedBlock(L),
+			claimBlock(L, all),
+			bankBlock(L),
+			planBlock()].filter(Boolean));
+	}
+	document.querySelector('#year-pick').addEventListener('change', e => { if (e.target.name === 'year') { showYear = Number(e.target.value); claimDraft = null; editingPlan = false; renderYears(); } });
+
+	function earnedBlock(L) {
+		const rows = R.CATS.map(c => el('tr', {}, el('th', { scope: 'row', textContent: c.short + (c.verifiable ? ' *' : '') }), el('td', { textContent: fmt(L.earned[c.id] || 0) })));
+		return el('section', { className: 'card' }, el('h3', { textContent: `Earned in ${L.year}` }),
+			el('table', { className: 'grid' }, el('tbody', {}, ...rows, el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), el('td', { textContent: fmt(L.earnedTotal) })))),
+			el('p', { className: 'small muted', textContent: '* verifiable' }));
+	}
+
+	// What to report online: credits by category, from this year and the two before
+	function claimBlock(L, all) {
+		const y = L.year, years = [y - 2, y - 1, y], claim = claimDraft || L.claim, editingClaim = !!claimDraft;
+		const avail = L.avail, head = el('tr', {}, el('th', { textContent: 'Category' }), ...years.map(fy => el('th', { textContent: fy === y ? `From ${fy}` : `Banked ${fy}` })), el('th', { textContent: 'Claim' }));
+		const body = R.CATS.map(c => {
+			const cells = years.map(fy => {
+				const have = (avail[fy] && avail[fy][c.id]) || 0, v = (claim[fy] && claim[fy][c.id]) || 0;
+				if (!editingClaim) return el('td', { className: v ? '' : 'muted', textContent: v ? fmt(v) : '\u2013' });
+				const input = el('input', { type: 'text', inputMode: 'decimal', value: v ? fmt(v) : '', placeholder: have ? `of ${fmt(have)}` : '\u2013', disabled: !have && !v, className: 'claim-input' });
+				input.setAttribute('aria-label', `${c.short} from ${fy}`);
+				input.addEventListener('input', () => {
+					const n = R.num(input.value);
+					claimDraft[fy] = claimDraft[fy] || {};
+					if (n > 0) claimDraft[fy][c.id] = n; else delete claimDraft[fy][c.id];
+					updateClaimTotals();
+				});
+				return el('td', {}, input);
+			});
+			return el('tr', {}, el('th', { scope: 'row', textContent: c.short + (c.verifiable ? ' *' : '') }), ...cells, (() => { const td = el('td', { className: 'claim-total' }); td.dataset.cat = c.id; return td; })());
+		});
+		const totalsRow = el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), ...years.map(() => el('td')), el('td', { id: 'claim-sum' }));
+		const t = R.claimTotals(claim);
+		const note = L.recorded ? 'This is what you recorded as reported online.' : 'Suggested: what to report online, using your oldest banked credits first so the fewest expire. Save it once you\u2019ve reported it, or change it first.';
+		const buttons = editingClaim
+			? [el('button', { type: 'button', className: 'main', textContent: 'Save claim', onclick: () => { const c = {}; for (const [fy, cats] of Object.entries(claimDraft)) { const k = Object.fromEntries(Object.entries(cats).filter(([, v]) => v > 0)); if (Object.keys(k).length) c[fy] = k; } D.claims[y] = c; claimDraft = null; queue({ type: 'claims' }); renderYears(); sync(); } }),
+				el('button', { type: 'button', textContent: 'Cancel', onclick: () => { claimDraft = null; renderYears(); } }),
+				el('button', { type: 'button', textContent: 'Use suggestion', onclick: () => { claimDraft = JSON.parse(JSON.stringify(R.suggest(L.req, L.avail, y))); renderYears(); } })]
+			: [el('button', { type: 'button', className: L.recorded ? '' : 'main', textContent: L.recorded ? 'Change' : 'Save as reported', onclick: () => { if (L.recorded) { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } else { D.claims[y] = JSON.parse(JSON.stringify(claim)); queue({ type: 'claims' }); renderYears(); sync(); } } }),
+				!L.recorded ? el('button', { type: 'button', textContent: 'Change', onclick: () => { claimDraft = JSON.parse(JSON.stringify(claim)); renderYears(); } }) : null,
+				L.recorded ? el('button', { type: 'button', className: 'quiet', textContent: 'Go back to the suggestion', onclick: () => { if (!confirm(`Forget what you recorded for ${y}, and go back to the suggestion?`)) return; delete D.claims[y]; queue({ type: 'claims' }); renderYears(); sync(); } }) : null];
+		const block = el('section', { className: 'card' }, el('h3', { textContent: 'What to report online' }),
+			el('p', { className: 'small muted', textContent: note }),
+			el('div', { className: 'table-wrap' }, el('table', { className: 'grid claim' }, el('thead', {}, head), el('tbody', {}, ...body, totalsRow))),
+			el('p', { className: 'small muted', textContent: `* verifiable. Claimed: ${fmt(t.total)} credits, ${fmt(t.verifiable)} verifiable, in ${t.categories} ${t.categories === 1 ? 'category' : 'categories'}.`, id: 'claim-line' }),
+			L.over.length ? el('p', { className: 'warn', textContent: `More than you have: ${L.over.map(o => `${fmt(o.by)} ${R.cat(o.cat).short.toLowerCase()} from ${o.year}`).join(', ')}.` }) : null,
+			el('div', { className: 'row' }, ...buttons.filter(Boolean)));
+		requestAnimationFrame(updateClaimTotals);
+		return block;
+		function updateClaimTotals() {
+			const c = claimDraft || claim;
+			for (const td of document.querySelectorAll('.claim-total')) {
+				const n = R.round([y - 2, y - 1, y].reduce((s, fy) => s + ((c[fy] && c[fy][td.dataset.cat]) || 0), 0));
+				td.textContent = n ? fmt(n) : '\u2013';
+			}
+			const tt = R.claimTotals(c), sum = $('claim-sum'), line = $('claim-line');
+			if (sum) sum.textContent = fmt(tt.total);
+			if (line) line.textContent = `* verifiable. Claimed: ${fmt(tt.total)} credits, ${fmt(tt.verifiable)} verifiable, in ${tt.categories} ${tt.categories === 1 ? 'category' : 'categories'}.`;
+		}
+	}
+
+	function bankBlock(L) {
+		const y = L.year, rows = [];
+		for (const fy of [y - 1, y]) {
+			const b = L.bank[fy];
+			if (!b) continue;
+			for (const c of R.CATS) if (b[c.id]) rows.push(el('tr', {}, el('td', { textContent: c.short + (c.verifiable ? ' *' : '') }), el('td', { textContent: fmt(b[c.id]) }), el('td', { textContent: String(fy) }), el('td', { textContent: `End of ${fy + 2}` })));
+		}
+		const exp = Object.entries(L.expiring);
+		return el('section', { className: 'card' }, el('h3', { textContent: `Banked after ${y}` }),
+			rows.length ? el('div', { className: 'table-wrap' }, el('table', { className: 'grid' }, el('thead', {}, el('tr', {}, ...['Category', 'Credits', 'Earned', 'Expires'].map(t => el('th', { textContent: t })))), el('tbody', {}, ...rows))) : el('p', { className: 'muted', textContent: 'Nothing banked.' }),
+			exp.length ? el('p', { className: 'small muted', textContent: `Expired at the end of ${y}, unused from ${y - 2}: ${exp.map(([c, v]) => `${fmt(v)} ${R.cat(c).short.toLowerCase()}`).join(', ')}.` }) : null,
+			el('p', { className: 'small muted', textContent: 'Banked credits last two years after the year they were earned. The ethics hour can\u2019t be banked.' }));
+	}
+
+	// The CPD Plan for the year: needed by APEGS, kept here and printed with the year
+	let editingPlan = false;
+	function planBlock() {
+		const y = showYear, p = D.plans[y] || {}, has = !!(p.job || p.area || p.planned || p.goals);
+		const field = (id, label, value, area) => el('div', {}, el('label', { htmlFor: id, textContent: label }), area ? el('textarea', { id, rows: 3, value: value || '', readOnly: !editingPlan, className: editingPlan ? '' : 'locked' }) : el('input', { id, type: 'text', value: value || '', readOnly: !editingPlan, className: editingPlan ? '' : 'locked' }));
+		const prev = D.plans[y - 1];
+		const block = el('section', { className: 'card plan' }, el('h3', { textContent: `CPD Plan for ${y}` }),
+			el('p', { className: 'small muted', textContent: 'APEGS asks for a written plan each year: your job title, area of practice, and the learning you plan to do.' }),
+			field('plan-job', 'Job title', p.job), field('plan-area', 'Area of practice', p.area, true), field('plan-goals', 'Goals (optional)', p.goals, true), field('plan-list', 'Planned activities (one per line)', p.planned, true),
+			el('div', { className: 'row' },
+				el('button', { type: 'button', className: 'main', textContent: 'Save plan', disabled: has && !editingPlan, onclick: () => {
+					D.plans[y] = { job: $('plan-job').value.trim(), area: $('plan-area').value.trim(), goals: $('plan-goals').value.trim(), planned: $('plan-list').value.trim(), updated: new Date().toISOString() };
+					editingPlan = false; queue({ type: 'plans' }); renderYears(); sync();
+				} }),
+				el('button', { type: 'button', textContent: editingPlan ? 'Cancel' : 'Edit', disabled: !has, onclick: () => { editingPlan = !editingPlan; renderYears(); } }),
+				!has && prev && !editingPlan ? el('button', { type: 'button', textContent: `Start from ${y - 1}\u2019s`, onclick: () => { D.plans[y] = Object.assign({}, prev, { updated: new Date().toISOString() }); editingPlan = true; renderYears(); } }) : null));
+		if (!has) editingPlan = true;
+		requestAnimationFrame(() => document.querySelectorAll('.plan textarea').forEach(fit));
+		block.querySelectorAll('input, textarea').forEach(i => { i.readOnly = !editingPlan; i.classList.toggle('locked', !editingPlan); if (i.tagName === 'TEXTAREA') i.addEventListener('input', () => fit(i)); });
+		block.querySelector('.row .main').disabled = !editingPlan;
+		return block;
+	}
+
+	// ── Printing a year ──────────────────────────
+
+	$('print').addEventListener('click', () => { buildPrint(showYear); setTimeout(() => print(), 50); });
+	function buildPrint(y) {
+		const L = ledger()[y], s = D.settings, p = D.plans[y] || {};
+		const items = Object.values(D.entries).filter(e => R.yearOf(e) === y).sort((a, b) => a.date.localeCompare(b.date));
+		const tr = (cells, th) => el('tr', {}, ...cells.map(c => el(th ? 'th' : 'td', { textContent: c })));
+		const t = L ? L.totals : { total: 0, verifiable: 0, categories: 0 };
+		const out = [
+			el('h1', { textContent: `Continuing Professional Development, ${y}` }),
+			el('p', { className: 'p-sub', textContent: 'Annual activity record for APEGS' }),
+			el('table', { className: 'p-details' }, el('tbody', {},
+				tr(['Name', s.name || '']), tr(['Member number', s.number || '']), s.designation ? tr(['Designation', s.designation]) : null, tr(['Reporting year', String(y)]),
+				p.job ? tr(['Job title', p.job]) : null, p.area ? tr(['Area of practice', p.area]) : null)),
+		];
+		if (L && L.req.member) {
+			out.push(el('h2', { textContent: 'Requirements' }), el('table', {}, el('thead', {}, tr(['', 'Needed', 'Claimed', 'Met'], true)), el('tbody', {},
+				tr(['Credits', fmt(L.req.credits), fmt(t.total), L.met.credits ? 'Yes' : 'No']),
+				tr(['Verifiable credits', fmt(L.req.verifiable), fmt(t.verifiable), L.met.verifiable ? 'Yes' : 'No']),
+				L.req.categories ? tr(['Categories', String(L.req.categories), String(t.categories), L.met.categories ? 'Yes' : 'No']) : null,
+				L.req.ethics ? tr(['Verifiable ethics (hours)', '1', fmt(L.ethicsHours), L.met.ethics ? 'Yes' : 'No']) : null)),
+			L.req.why ? el('p', { className: 'p-note', textContent: L.req.why }) : null);
+		}
+		out.push(el('h2', { textContent: 'Activities' }),
+			items.length ? el('table', { className: 'p-acts' }, el('thead', {}, tr(['Date', 'Activity', 'Organizer', 'Category', 'Hours', 'Credits', 'Proof'], true)), el('tbody', {},
+				...items.map(e => { const c = R.cat(e.cat), k = R.kind(e.kind); return el('tr', {}, el('td', { textContent: e.date + (e.end && e.end !== e.date ? ` to ${e.end}` : '') }), el('td', {}, e.title, e.ethics ? el('span', { className: 'p-eth', textContent: ' (ethics)' }) : null, k ? el('div', { className: 'p-note', textContent: k.name }) : null, e.notes ? el('div', { className: 'p-note', textContent: e.notes }) : null), el('td', { textContent: e.org || '' }), el('td', { textContent: c.name + (c.verifiable ? ' (verifiable)' : '') }), el('td', { textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }), el('td', { textContent: fmt(R.credits(e)) }), el('td', { textContent: e.verif || '' })); }))) : el('p', { textContent: 'No activities logged.' }));
+		if (L) {
+			out.push(el('h2', { textContent: 'Credits by category' }), el('table', {}, el('thead', {}, tr(['Category', `Earned in ${y}`, `Claimed from ${y - 2}`, `Claimed from ${y - 1}`, `Claimed from ${y}`, 'Total claimed'], true)), el('tbody', {},
+				...R.CATS.map(c => { const g = fy => (L.claim[fy] && L.claim[fy][c.id]) || 0; return tr([c.name + (c.verifiable ? ' (verifiable)' : ''), fmt(L.earned[c.id] || 0), fmt(g(y - 2)), fmt(g(y - 1)), fmt(g(y)), fmt(g(y - 2) + g(y - 1) + g(y))]); }),
+				tr(['Total', fmt(L.earnedTotal), '', '', '', fmt(t.total)]))),
+			el('p', { className: 'p-note', textContent: L.recorded ? 'Claimed: as reported online.' : 'Claimed: suggested, not yet recorded as reported.' }));
+			const bankRows = [];
+			for (const fy of [y - 1, y]) if (L.bank[fy]) for (const c of R.CATS) if (L.bank[fy][c.id]) bankRows.push(tr([c.name, fmt(L.bank[fy][c.id]), String(fy), `End of ${fy + 2}`]));
+			out.push(el('h2', { textContent: `Banked after ${y}` }), bankRows.length ? el('table', {}, el('thead', {}, tr(['Category', 'Credits', 'Earned', 'Expires'], true)), el('tbody', {}, ...bankRows)) : el('p', { textContent: 'Nothing banked.' }));
+			const exp = Object.entries(L.expiring);
+			if (exp.length) out.push(el('p', { className: 'p-note', textContent: `Expired unused at the end of ${y}, from ${y - 2}: ${exp.map(([c, v]) => `${fmt(v)} ${R.cat(c).name}`).join(', ')}.` }));
+		}
+		if (p.planned || p.goals) out.push(el('h2', { textContent: `CPD Plan for ${y}` }), p.goals ? el('p', { className: 'p-pre', textContent: p.goals }) : null, p.planned ? el('ul', {}, ...p.planned.split('\n').map(l => l.trim()).filter(Boolean).map(l => el('li', { textContent: l.replace(/^[-•*]\s*/, '') }))) : null);
+		out.push(el('p', { className: 'p-cert', textContent: 'I certify that the information above is true and correct.' }),
+			el('div', { className: 'p-sign' }, el('span', { textContent: 'Signature' }), el('span', { textContent: 'Date' })),
+			el('p', { className: 'p-foot', textContent: `Printed ${niceDate(today())}. Requirements follow the APEGS Continuing Professional Development Program, January 2026.` }));
+		$('print-sheet').replaceChildren(...out.filter(Boolean));
+	}
+	addEventListener('beforeprint', () => { if (!$('print-sheet').childElementCount) buildPrint(showYear); });
+
+	// ── A bubble above Settings until a Sheet is connected ──
+
+	// Closing it hides it until the page is opened again
+	let nudgeClosed = false;
+	function showNudge() {
+		$('nudge').hidden = connected() || nudgeClosed;
+	}
+	$('nudge-close').addEventListener('click', () => {
+		nudgeClosed = true;
+		$('nudge').hidden = true;
+	});
+	$('nudge-settings').addEventListener('click', () => $('open-settings').click());
+
+	// ── Pop-ups ──────────────────────────────────
+
+	// Opening a pop-up focuses the pop-up itself, so Done isn't highlighted
+	const showModal = HTMLDialogElement.prototype.showModal;
+	HTMLDialogElement.prototype.showModal = function () {
+		showModal.call(this);
+		this.tabIndex = -1;
+		this.focus({ preventScroll: true });
+	};
+	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
+	(function () {
+		const vv = window.visualViewport;
+		if (vv) {
+			// With the keyboard up, Safari shifts the page; an open pop-up is placed in what's actually
+			// on screen, above the keyboard, so the box you're typing in stays visible
+			const fit = () => {
+				document.documentElement.style.setProperty('--vh', vv.height + 'px');
+				const keyboard = vv.height < innerHeight - 80;
+				document.querySelectorAll('dialog[open]').forEach(d => {
+					if (keyboard) Object.assign(d.style, { top: vv.offsetTop + 8 + 'px', bottom: 'auto', margin: '0 auto', maxHeight: vv.height - 16 + 'px' });
+					else Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
+					const f = d.querySelector(':focus');
+					if (keyboard && f && f.matches('input, textarea, select')) { d.scrollTop = 0; f.scrollIntoView({ block: 'nearest' }); }
+				});
+			};
+			vv.addEventListener('resize', fit);
+			vv.addEventListener('scroll', fit);
+			fit();
+		}
+		document.querySelectorAll('dialog').forEach(d => {
+			d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; });
+			d.addEventListener('focusin', e => {
+				const body = d.querySelector('.dialog-body');
+				if (body && body.contains(e.target)) setTimeout(() => { d.scrollTop = 0; e.target.scrollIntoView({ block: 'nearest' }); }, 300);
+			});
+		});
+	})();
+	document.querySelectorAll('dialog').forEach(d => {
+		d.querySelector('[data-close]').addEventListener('click', () => d.close());
+		d.addEventListener('click', e => { if (e.target === d) d.close(); });
+	});
+	$('open-guide').addEventListener('click', () => $('guide').showModal());
+	$('open-settings').addEventListener('click', () => {
+		fillConnection();
+		fillDetails();
+		renderReqs();
+		$('settings').showModal();
+	});
+
+	// ── Settings: your details ───────────────────
+
+	let editingDetails = false;
+	const DETAIL_IDS = ['set-name', 'set-number', 'set-designation', 'set-joined'];
+	function fillDetails() {
+		const s = D.settings;
+		$('set-name').value = s.name || ''; $('set-number').value = s.number || ''; $('set-designation').value = s.designation || ''; $('set-joined').value = s.joined || '';
+		editingDetails = !(s.name || s.number || s.joined);
+		showDetails();
+	}
+	function showDetails() {
+		const locked = !editingDetails;
+		for (const id of DETAIL_IDS) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
+		$('save-details').disabled = locked;
+		$('edit-details').disabled = !(D.settings.name || D.settings.number || D.settings.joined);
+		$('edit-details').textContent = editingDetails ? 'Cancel' : 'Edit';
+	}
+	$('edit-details').addEventListener('click', () => { if (editingDetails) { fillDetails(); editingDetails = false; showDetails(); } else { editingDetails = true; showDetails(); $('set-name').focus(); } $('details-status').textContent = ''; });
+	$('save-details').addEventListener('click', () => {
+		const joined = $('set-joined').value;
+		if (joined && joined > today()) { $('details-status').textContent = 'The date you joined is in the future.'; return; }
+		D.settings = { name: $('set-name').value.trim(), number: $('set-number').value.trim(), designation: $('set-designation').value.trim(), joined };
+		editingDetails = false;
+		queue({ type: 'settings' });
+		showDetails();
+		const first = joined ? R.requirement(Number(joined.slice(0, 4)), D.settings, D.reqs) : null;
+		$('details-status').textContent = 'Saved.' + (first ? ` ${first.why} In ${joined.slice(0, 4)} you needed ${fmt(first.credits)} credits.` : '');
+		renderAll();
+		sync();
+	});
+
+	// ── Settings: a year with different requirements ──
+
+	function renderReqs() {
+		const ys = Object.keys(D.reqs).sort().reverse();
+		$('req-list').replaceChildren(...(ys.length ? ys.map(y => {
+			const r = D.reqs[y];
+			const b = el('button', { type: 'button', className: 'quiet', textContent: 'Remove' });
+			b.addEventListener('click', () => { delete D.reqs[y]; queue({ type: 'reqs' }); renderReqs(); renderAll(); sync(); });
+			return el('li', {}, el('span', {}, el('b', { textContent: y }), ` ${fmt(r.credits)} credits, ${fmt(r.verifiable)} verifiable, ${fmt(r.categories)} categories${r.ethics === false ? ', no ethics' : ''}${r.reason ? `: ${r.reason}` : ''}`), b);
+		}) : [el('li', { className: 'muted', textContent: 'None. Every year uses the standard requirements.' })]));
+	}
+	$('req-add').addEventListener('click', () => {
+		const y = Number($('req-year').value), c = R.num($('req-credits').value), v = R.num($('req-verifiable').value), k = R.num($('req-categories').value);
+		if (!(y > 1990 && y < 2100)) { $('req-status').textContent = 'Fill in the year.'; return; }
+		if (c === '' || v === '' || k === '') { $('req-status').textContent = 'Fill in the credits, verifiable credits and categories.'; return; }
+		if (v > c) { $('req-status').textContent = 'Verifiable credits can\u2019t be more than the total.'; return; }
+		D.reqs[y] = { credits: c, verifiable: v, categories: k, ethics: $('req-ethics').checked, reason: $('req-reason').value.trim() };
+		for (const id of ['req-year', 'req-credits', 'req-verifiable', 'req-categories', 'req-reason']) $(id).value = '';
+		$('req-ethics').checked = true;
+		$('req-status').textContent = `Saved for ${y}.`;
+		queue({ type: 'reqs' });
+		renderReqs();
+		renderAll();
+		sync();
+	});
+
+	// ── The Sheet connection ─────────────────────
+	// Once connected, the address and key are locked until you tap Edit.
+
+	let editingSheet = false;
+	function showConnection(message) {
+		const on = connected(), locked = on && !editingSheet;
+		for (const id of ['url', 'key']) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
+		$('connect').disabled = locked;
+		$('edit-sheet').disabled = !on;
+		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
+		$('disconnect').hidden = !(on && editingSheet);
+		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && problem && problem !== 'offline' ? ' trouble' : '');
+		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
+		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
+	}
+	function fillConnection() {
+		$('url').value = C.url;
+		$('key').value = C.key;
+		editingSheet = false;
+		showConnection();
+	}
+	document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => {
+		$('settings').close();
+		$('guide').showModal();
+		const at = $(b.dataset.openGuide || 'guide-setup');
+		if (at) at.scrollIntoView({ block: 'start' });
+	}));
+	$('edit-sheet').addEventListener('click', () => {
+		if (editingSheet) return fillConnection();
+		editingSheet = true;
+		showConnection('Change the address or key, then tap Save.');
+		$('url').focus();
+	});
+	$('connect').addEventListener('click', async () => {
+		const url = $('url').value.trim(), key = $('key').value.trim();
+		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { showConnection('That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.'); return; }
+		if (!key) { showConnection('Paste in the key too.'); return; }
+		C = { url, key };
+		keepSheet();
+		editingSheet = false;
+		showConnection('Connecting…');
+		await sync();
+		showConnection(problem ? $('sync').textContent : 'Connected. Your CPD log is syncing.');
+	});
+	$('disconnect').addEventListener('click', () => {
+		C = { url: '', key: '' };
+		keepSheet();
+		problem = '';
+		fillConnection();
+		showConnection('Sync is off on this device. Your log stays here, and in what was already synced.');
+		showSync();
+	});
+	$('copy-script').addEventListener('click', async () => {
+		const button = $('copy-script');
+		try {
+			const text = fetch('/assets/tools/2026-12/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
+			else await navigator.clipboard.writeText(await text);
+			button.textContent = 'Copied';
+		} catch (e) {
+			button.textContent = 'Couldn\u2019t copy';
+			open('/assets/tools/2026-12/sheet-script.gs', '_blank', 'noopener');
+		}
+		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
+	});
+
+	$('export').addEventListener('click', () => {
+		const cell = v => /[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+		const lines = [cols(S.COLUMNS)].concat(list().reverse().map(S.row));
+		const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `cpd-activities-${today()}.csv` });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+	});
+
+	// ── Importing ────────────────────────────────
+	// APEGS's Annual Activity Tracker (.xlsx), several at once, or a CSV of activities.
+
+	let pending = null;
+	const key = e => [e.date, String(e.title).trim().toLowerCase(), e.cat, R.round(R.credits(e))].join('|');
+	async function importFiles(files) {
+		files = [...files].filter(Boolean);
+		if (!files.length) return;
+		showImport('Reading…');
+		const got = { entries: [], claims: {}, opening: [], settings: {}, years: new Set(), undated: 0, bad: [] };
+		for (const file of files) {
+			try {
+				if (/\.xlsx$/i.test(file.name)) {
+					const t = S.fromTracker(await S.readXlsx(await file.arrayBuffer()));
+					got.entries.push(...t.entries); got.opening.push(...t.opening); got.undated += t.undated;
+					t.years.forEach(y => got.years.add(y));
+					for (const [y, c] of Object.entries(t.claims)) got.claims[y] = c;
+					got.settings = Object.assign({}, t.settings, got.settings);
+				} else if (/\.(csv|txt|tsv)$/i.test(file.name)) {
+					for (const e of fromCsv(await file.text())) { got.entries.push(e); got.years.add(R.yearOf(e)); }
+				} else if (/\.xls$/i.test(file.name)) got.bad.push(`${file.name} is an older Excel file. Open it in Excel or Google Sheets and save it as .xlsx first.`);
+				else got.bad.push(`${file.name} isn\u2019t a file I can import.`);
+			} catch (err) { got.bad.push(`${file.name}: ${err.message || 'couldn\u2019t read it.'}`); }
+		}
+		// Credits banked before the tracker: only for years with nothing else logged
+		const have = new Set(Object.values(D.entries).map(R.yearOf).concat([...got.years]));
+		for (const o of got.opening) if (!have.has(o.year)) got.entries.push({ date: `${o.year}-12-31`, title: `Credits earned in ${o.year}, still banked going into ${o.into}`, org: 'From the APEGS tracker', cat: o.cat, kind: `carried-${o.into}`, hours: '', credits: o.credits, ethics: false, verif: '', notes: 'Carried over from the APEGS tracker\u2019s banked credits. They only count toward ' + o.into + ' and after.' });
+		const existing = new Set(Object.values(D.entries).map(key)), seen = new Set();
+		const fresh = got.entries.filter(e => { const k = key(e); if (existing.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+		const dupes = got.entries.length - fresh.length, claimYears = Object.keys(got.claims).filter(y => !D.claims[y]);
+		if (!fresh.length && !claimYears.length) return showImport(got.bad.length ? got.bad.join(' ') : dupes ? 'Everything in that file is already here.' : 'Nothing to import was found in that file.');
+		pending = { entries: fresh, claims: Object.fromEntries(claimYears.map(y => [y, got.claims[y]])), settings: got.settings };
+		const ys = fresh.map(R.yearOf).sort();
+		const parts = [];
+		if (fresh.length) parts.push(`${fresh.length === 1 ? '1 activity' : fresh.length + ' activities'} (${plural(R.round(fresh.reduce((n, e) => n + R.credits(e), 0)), 'credit', 'credits')})${ys.length ? `, from ${ys[0]}${ys[ys.length - 1] !== ys[0] ? ' to ' + ys[ys.length - 1] : ''}` : ''}`);
+		if (claimYears.length) parts.push(`what you claimed online for ${claimYears.join(', ')}`);
+		const more = [];
+		if (dupes) more.push(`${dupes} already here, so ${dupes === 1 ? 'it\u2019s' : 'they\u2019re'} skipped.`);
+		if (got.undated) more.push(`${got.undated} had no date I could read, so ${got.undated === 1 ? 'it\u2019s' : 'they\u2019re'} dated December 31 of their year, with a note.`);
+		if (got.settings.name && !D.settings.name) more.push(`Your name and member number will fill in Settings.`);
+		more.push(...got.bad);
+		showImport(`Found ${parts.join(', and ')}.`, more.join(' '), true);
+	}
+
+	// A CSV: this tracker's own backup, or any file with Date, Activity, Category and Hours or Credits columns
+	function fromCsv(text) {
+		const rows = csv(text);
+		if (!rows.length) return [];
+		const head = rows[0].map(h => h.trim().toLowerCase()), at = n => n.map(x => head.indexOf(x)).find(i => i >= 0) ?? -1;
+		const ix = { date: at(['date', 'start date', 'start']), end: at(['end date', 'end']), title: at(['activity', 'completed activity', 'description', 'title']), org: at(['organizer', 'organiser', 'provider']), cat: at(['category']), kind: at(['kind']), hours: at(['hours', 'number of hours']), credits: at(['credits', 'number of credits earned']), ethics: at(['ethics']), verif: at(['verification', 'proof']), notes: at(['notes']) };
+		if (ix.date < 0 || ix.title < 0 || ix.cat < 0) throw new Error('The first row needs column names, with at least Date, Activity and Category. The Guide shows how.');
+		const out = [];
+		for (const r of rows.slice(1)) {
+			const g = k => ix[k] < 0 ? '' : (r[ix[k]] || '').trim();
+			const date = S.toDate(g('date')), cat = R.catFrom(g('cat'));
+			if (!date || !cat || !g('title')) continue;
+			const kind = cat === 'technical' ? (S.kindFrom(g('kind')) || '') : '';
+			const hours = R.num(g('hours')), credits = R.num(g('credits'));
+			if (!(hours > 0) && !(credits > 0) && !(kind && !R.kind(kind).perHour)) continue;
+			out.push({ date, end: S.toDate(g('end')) || '', title: g('title'), org: g('org'), cat, kind, hours: cat === 'technical' && kind && !R.kind(kind).perHour ? (hours || '') : (hours || credits), credits: credits || hours, ethics: /^(yes|y|true|1|x)$/i.test(g('ethics')), verif: g('verif'), notes: g('notes') });
+		}
+		return out;
+	}
+	function csv(text) {
+		text = text.replace(/^\ufeff/, '');
+		const first = text.split(/\r?\n/, 1)[0], count = ch => first.split(ch).length;
+		const sep = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a);
+		const rows = []; let row = [], cell = '', quoted = false;
+		for (let i = 0; i < text.length; i++) {
+			const c = text[i];
+			if (quoted) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c; }
+			else if (c === '"' && cell === '') quoted = true;
+			else if (c === sep) { row.push(cell); cell = ''; }
+			else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+			else cell += c;
+		}
+		if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+		return rows.filter(r => r.some(c => c.trim() !== ''));
+	}
+
+	function showImport(text, more, ask) {
+		$('import-text').textContent = text;
+		$('import-more').textContent = more || '';
+		$('import-go').hidden = !ask;
+		$('import-cancel').textContent = ask ? 'Cancel' : 'Done';
+		if (!ask) pending = null;
+		if (!$('importer').open) $('importer').showModal();
+	}
+	$('import-go').addEventListener('click', () => {
+		if (!pending) return;
+		const now = new Date().toISOString();
+		for (const e of pending.entries) {
+			const entry = Object.assign({ id: uuid(), end: '', logged: now, updated: now }, e);
+			entry.credits = R.credits(entry);
+			D.entries[entry.id] = entry;
+			queue({ type: 'save', id: entry.id }, true);
+		}
+		const claimYears = Object.keys(pending.claims);
+		for (const y of claimYears) D.claims[y] = pending.claims[y];
+		if (claimYears.length) queue({ type: 'claims' }, true);
+		if (pending.settings.name && !D.settings.name) { D.settings = Object.assign({}, pending.settings, D.settings, { name: pending.settings.name, number: D.settings.number || pending.settings.number || '' }); queue({ type: 'settings' }, true); }
+		const n = pending.entries.length;
+		pending = null;
+		keep();
+		showImport(`Imported ${n === 1 ? '1 activity' : n + ' activities'}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re syncing now. ' : '') + 'Check each year under Years, and set the date you joined APEGS in Settings if you haven\u2019t.');
+		renderAll();
+		sync();
+	});
+	$('import-cancel').addEventListener('click', () => { pending = null; $('importer').close(); });
+	$('import-pick').addEventListener('click', () => $('import-file').click());
+	$('import-file').addEventListener('change', () => { importFiles($('import-file').files); $('import-file').value = ''; });
+
+	// Dropping files anywhere on the page
+	let drags = 0;
+	const hasFile = e => [...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files');
+	addEventListener('dragenter', e => { if (!hasFile(e)) return; e.preventDefault(); drags++; document.querySelectorAll('dialog[open]').forEach(d => d.close()); $('drop').hidden = false; });
+	addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+	addEventListener('dragleave', e => { if (!hasFile(e)) return; if (--drags <= 0) { drags = 0; $('drop').hidden = true; } });
+	addEventListener('drop', e => { if (!hasFile(e)) return; e.preventDefault(); drags = 0; $('drop').hidden = true; importFiles(e.dataTransfer.files); });
+
+	// ── Starting up ──────────────────────────────
+
+	function renderAll() {
+		$('print-sheet').replaceChildren();
+		if ($('settings').open) { if (!editingDetails) fillDetails(); renderReqs(); }
+		if (view() === 'log') renderLogSummary();
+		if (view() === 'history') renderHistory();
+		if (view() === 'years') renderYears();
+	}
+	$('date').max = $('end').max = '';  // future dates are fine for planned courses; the year view counts by date
+	clearForm();
+	renderAll();
+	showSync();
+	sync();
+	addEventListener('online', sync);
+	document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - D.lastSync > 60000) sync(); });
+})();

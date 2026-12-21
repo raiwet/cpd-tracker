@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<!--
+	CPD Tracker: raiwet.ca/cpd-tracker/
+	A single log of APEGS CPD activities, with each year's requirements, banked
+	credits, what to report online, a CPD Plan and a printable report. Saves on the
+	device first, then to its own Google Sheet (/assets/tools/2026-12/sheet-script.gs).
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>CPD Tracker</title>
+		<meta name="description" content="Log APEGS continuing professional development, with banking, claims and a printable year.">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="/assets/tools/2026-12/scroll.css">
+		<link rel="stylesheet" href="/assets/tools/2026-12/tool.css">
+		<link rel="stylesheet" href="style.css">
+		<script src="/assets/tools/2026-12/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="icon.svg" alt="">
+			<h1>CPD Tracker</h1>
+
+			<div class="choices views" role="radiogroup" aria-label="View">
+				<label><input type="radio" name="view" value="log" checked><span>Log</span></label>
+				<label><input type="radio" name="view" value="history"><span>History</span></label>
+				<label><input type="radio" name="view" value="years"><span>Years</span></label>
+			</div>
+			<div class="bar">
+				<p class="sync muted" id="sync" role="status"></p>
+			</div>
+
+			<!-- ── Log an activity ─────────────────── -->
+			<section id="view-log" class="side-split">
+				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
+				<div class="two">
+					<div><label for="date">Date</label><input id="date" type="date"></div>
+					<div><label for="end">Ended <span class="muted" style="font-weight: 400">(optional)</span></label><input id="end" type="date"></div>
+				</div>
+				<div><label for="title">Activity</label><input id="title" type="text" maxlength="200" autocomplete="off" placeholder="Like: APEGS Ethics Module 2, Conflict of Interest"></div>
+				<div><label for="org">Organizer or provider <span class="muted" style="font-weight: 400">(optional)</span></label><input id="org" type="text" maxlength="120" autocomplete="off"></div>
+				<div role="group" aria-labelledby="cat-label">
+					<span class="label" id="cat-label">Category</span>
+					<div class="choices cats" id="cats"></div>
+					<p class="hint muted" id="cat-hint"></p>
+				</div>
+				<div id="kind-box" hidden><label for="kind">What kind</label><select id="kind"></select></div>
+				<div>
+					<label for="hours" id="hours-label">Hours</label>
+					<input id="hours" type="text" inputmode="decimal" autocomplete="off" style="width: calc(5ch + 2.6rem)">
+					<p class="credits-line" id="credits-line" role="status"></p>
+				</div>
+				<div id="ethics-box" hidden>
+					<label class="check"><input type="checkbox" id="ethics"> Ethics training</label>
+					<p class="hint muted">Counts toward the year's verifiable ethics hour.</p>
+				</div>
+				<div><label for="verif" id="verif-label">Proof of completion <span class="muted" style="font-weight: 400">(certificate, transcript, agenda, or a link)</span></label><input id="verif" type="text" autocomplete="off"></div>
+				<div><label for="notes">Notes <span class="muted" style="font-weight: 400">(optional)</span></label><textarea id="notes" rows="2"></textarea></div>
+				<div class="row">
+					<button type="button" class="main" id="save">Add activity</button>
+					<button type="button" id="cancel" hidden>Cancel</button>
+				</div>
+				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this activity</button></div>
+				<div class="log-summary side" id="log-summary"></div>
+			</section>
+
+			<!-- ── History ─────────────────────────── -->
+			<section id="view-history" hidden>
+				<div class="search-row" role="search"><input id="search" type="text" placeholder="Search your log" aria-label="Search" autocomplete="off" enterkeyhint="search"></div>
+				<div class="filters">
+					<select id="filter-year" aria-label="Year"></select>
+					<select id="filter-cat" aria-label="Category"></select>
+				</div>
+				<p class="found muted" id="found" role="status"></p>
+				<div id="history"></div>
+				<div class="row"><button type="button" id="more" hidden>Show more</button></div>
+			</section>
+
+			<!-- ── Years ───────────────────────────── -->
+			<section id="view-years" hidden>
+				<div class="choices years-pick" id="year-pick" role="radiogroup" aria-label="Year"></div>
+				<div id="year-body"></div>
+				<div class="row print-row"><button type="button" id="print"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span>Print or save as PDF</span></button></div>
+			</section>
+
+			<div id="print-sheet"></div>
+
+			<div class="foot">
+				<div id="toast-home"><div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div></div>
+				<div class="nudge-row">
+					<div class="nudge" id="nudge" role="note" hidden>
+						<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
+						<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
+						<button type="button" class="nudge-close" id="nudge-close" aria-label="Hide this">×</button>
+					</div>
+				</div>
+				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+
+			<div class="drop" id="drop" hidden><div>Drop your APEGS tracker or a CSV to import it</div></div>
+
+			<!-- ── Importing ───────────────────────── -->
+			<dialog id="importer" aria-labelledby="import-title">
+				<div class="dialog-head"><h2 id="import-title">Import</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<p id="import-text" role="status"></p>
+					<p class="muted" id="import-more"></p>
+					<div class="row"><button type="button" class="main" id="import-go">Import</button><button type="button" id="import-cancel">Cancel</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── Settings ────────────────────────── -->
+			<dialog id="settings" class="two-col" aria-labelledby="settings-title">
+				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">Sync</h3>
+					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
+					<p class="muted">Keeps your log on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
+					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
+					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
+					<p class="muted" id="connect-status" role="status"></p>
+					</section>
+					<section class="part">
+					<h3>Your details</h3>
+					<p class="muted">For the printed report, and to work out your first year.</p>
+					<div><label for="set-name">Name</label><input id="set-name" type="text" autocomplete="name"></div>
+					<div class="two">
+						<div><label for="set-number">Member number</label><input id="set-number" type="text" autocomplete="off"></div>
+						<div><label for="set-designation">Designation <span class="muted" style="font-weight: 400">(optional)</span></label><input id="set-designation" type="text" autocomplete="off" placeholder="P.Geo., P.Eng., GIT…"></div>
+					</div>
+					<div><label for="set-joined">Joined APEGS</label><input id="set-joined" type="date" style="max-width: 22rem"></div>
+					<div class="row"><button type="button" class="main" id="save-details">Save</button><button type="button" id="edit-details">Edit</button></div>
+					<p class="muted" id="details-status" role="status"></p>
+					</section>
+					<section class="part">
+					<h3>A year with different requirements</h3>
+					<p class="muted">For an approved variation, or anything else that changes a year's requirements. Your first year is worked out from the date you joined, so it doesn't need one.</p>
+					<ul class="req-list" id="req-list"></ul>
+					<div class="two">
+						<div><label for="req-year">Year</label><input id="req-year" type="text" inputmode="numeric" maxlength="4"></div>
+						<div><label for="req-credits">Credits</label><input id="req-credits" type="text" inputmode="decimal"></div>
+						<div><label for="req-verifiable">Verifiable credits</label><input id="req-verifiable" type="text" inputmode="decimal"></div>
+						<div><label for="req-categories">Categories</label><input id="req-categories" type="text" inputmode="numeric"></div>
+					</div>
+					<label class="check"><input type="checkbox" id="req-ethics" checked> Needs an hour of ethics</label>
+					<div><label for="req-reason">Reason <span class="muted" style="font-weight: 400">(optional)</span></label><input id="req-reason" type="text" placeholder="Variation approved in May"></div>
+					<div class="row"><button type="button" id="req-add">Save for that year</button></div>
+					<p class="muted" id="req-status" role="status"></p>
+					</section>
+					<section class="part">
+					<h3>Import</h3>
+					<p class="muted">Bring in APEGS's Annual Activity Tracker (.xlsx), one or several, or a CSV. You can also drop files anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how.</p>
+					<div class="row"><button type="button" id="import-pick">Choose files</button></div>
+					<input type="file" id="import-file" accept=".xlsx,.csv,.tsv,.txt,.xls,text/csv" multiple hidden>
+					</section>
+					<section class="part">
+					<h3>Backup</h3>
+					<p class="muted">Every activity on this device, as a spreadsheet file. It imports back as it is.</p>
+					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					</section>
+				</div>
+			</dialog>
+
+			<!-- ── Guide ───────────────────────────── -->
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">What APEGS asks for</h3>
+					<p>Each calendar year, members need at least 30 credits, with at least 12 from verifiable categories, in at least 2 of the 5 categories, plus at least an hour of verifiable ethics training. You report it online in APEGS Central by January 31 of the next year, and keep your records for at least three years.</p>
+					<p>Your first year is prorated by the months you were a member: joining on or before the 15th counts that month. Set the date you joined in Settings and the tracker works it out. For an approved variation, set that year's requirements in Settings.</p>
+					<p>This follows APEGS's CPD Program document from January 2026. It isn't made by or connected to APEGS; check their current document if anything changes.</p>
+					</section>
+					<section class="part">
+					<h3>The five categories</h3>
+					<p><b>Verifiable</b>: they need proof from someone else, like a certificate.</p>
+					<ul>
+						<li><b>Formal Activity</b>: structured courses, webinars, employer training and university classes. 1 hour = 1 credit.</li>
+						<li><b>Presenting</b>: technical or professional presentations outside your normal job. Only the time presenting counts.</li>
+						<li><b>Technical Publications, Patents and Codes</b>: fixed credits for each: 6 for a peer-reviewed paper, conference paper, textbook chapter or a 43-101 or 53-101 report as a Qualified Person; 3 for an article in a non-reviewed journal; 2 for a peer review; 12 for a thesis; 24 for a textbook (at most 12 a year); 6 for a patent (at most 6 a year); and 1 per hour of codes and standards committee work.</li>
+					</ul>
+					<p><b>Not verifiable</b>:</p>
+					<ul>
+						<li><b>Informal Activity</b>: reading, self-study, learning software, podcasts, and conferences and talks you attend. 1 hour = 1 credit.</li>
+						<li><b>Participation</b>: mentoring, networking, committees, outreach and community service. 1 hour = 1 credit.</li>
+					</ul>
+					</section>
+					<section class="part">
+					<h3>Logging</h3>
+					<p>APEGS wants the date, a clear description, the organizer, the hours and credits, and the category for each activity. A clear description says what it was: "Reading the Journal of Structural Geology", not "reading". Log it in the year it happened; split anything that runs past December 31.</p>
+					<p>For verifiable activities, note the proof: what it is and where you keep it, or a link to it. You can find anything still missing proof in History.</p>
+					<p><b>Ethics</b>: tick it on structured ethics training, like APEGS's free ethics modules. Its hours count toward the year's ethics hour and as Formal Activity credits. The Professional Practice Exam doesn't count.</p>
+					</section>
+					<section class="part">
+					<h3>Years, claims and banking</h3>
+					<p>Most people earn more than they need. APEGS asks you to report only what's needed and bank the rest. Banked credits last for two years after the year they were earned, then expire. The ethics hour can't be banked.</p>
+					<p>Each year shows how you're doing, and <b>what to report online</b>: credits by category, from this year and the two before. The suggestion uses your oldest banked credits first, so the fewest expire, and keeps verifiable credits banked where it can. Enter those numbers in APEGS Central, then tap <b>Save as reported</b> so your bank stays right. If you reported something different, tap <b>Change</b> and fill in what you did.</p>
+					<p>Years you haven't saved use the suggestion, so the bank is always worked out.</p>
+					</section>
+					<section class="part">
+					<h3>Your CPD Plan</h3>
+					<p>APEGS asks for a written plan each year: your job title, area of practice, and the learning you plan to do. It's under each year, and it prints with the year. Start one from last year's to save time.</p>
+					</section>
+					<section class="part">
+					<h3>Printing</h3>
+					<p>Under Years, pick a year and tap <b>Print or save as PDF</b>. It makes a report with your details, requirements, every activity, credits by category, what you claimed and banked, your plan, and a line to sign. To save a PDF, choose Save as PDF (or Microsoft Print to PDF) in the print window.</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-import">Importing</h3>
+					<p>In Settings, tap <b>Choose files</b>, or drop files anywhere on the page. You can pick several at once, like one APEGS tracker per year. You'll see what was found before anything changes, and anything already here is skipped.</p>
+					<p><b>APEGS's Annual Activity Tracker</b> (.xlsx): it reads every year's tab, including ethics, and the Summary tab's credits used each year, so your bank carries over. Credits banked from before the tracker are added as one entry for that year, if you haven't logged that year. Activities without a date are dated December 31 of their year, with a note. An older .xls file needs saving as .xlsx first.</p>
+					<p><b>A CSV</b>: the first row needs column names, in any order: <b>Date</b>, <b>Activity</b> and <b>Category</b>, plus <b>Hours</b> or <b>Credits</b>. Organizer, End date, Ethics (Yes), Verification and Notes are optional. Dates are year-month-day, like 2025-03-14. A backup downloaded from Settings imports straight back.</p>
+					<pre class="example">Date,Activity,Organizer,Category,Hours,Ethics
+2025-03-14,APEGS Ethics Module 2,APEGS,Formal Activity,1.5,Yes
+2025-04-02,Reading Economic Geology,,Informal Activity,3,</pre>
+					</section>
+					<section class="part">
+					<h3>Saving</h3>
+					<p>Everything saves on this device right away, even offline, and goes to your Google Sheet when you're online. The Sheet has a tab for each part, in plain tables: Activities (one row each, every year), Claims, Plans, Settings and Requirements. You can sort and filter them there too.</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-setup">Setting up your Google Sheet</h3>
+					<ol>
+						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
+						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
+						<li>Save, pick <b>setup</b> beside <b>Run</b>, and tap Run. Allow it (choose <b>Advanced → Go to … (unsafe)</b>, since Google hasn't reviewed your own script).</li>
+						<li>Copy the key from the <b>Execution log</b>.</li>
+						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
+						<li>Paste the address and key into Settings and tap Save. Do this once on each device.</li>
+					</ol>
+					</section>
+					<section class="part">
+					<h3>Privacy</h3>
+					<p>Your log goes only to your own Google Sheet, and is kept on this device so it works offline. Only someone with the key can read or change it through the script.</p>
+					</section>
+				</div>
+			</dialog>
+		</main>
+
+		<script src="rules.js"></script>
+		<script src="sheet.js"></script>
+
+		<script src="app.js"></script>
+	</body>
+</html>
