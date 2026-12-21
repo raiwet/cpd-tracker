@@ -1,0 +1,29 @@
+{
+	"id": "/cpd-tracker/",
+	"name": "CPD Tracker",
+	"short_name": "CPD Tracker",
+	"description": "Log APEGS continuing professional development, with banking, claims and a printable year.",
+	"start_url": "/cpd-tracker/",
+	"scope": "/cpd-tracker/",
+	"display": "standalone",
+	"background_color": "#ffffff",
+	"theme_color": "#233f88",
+	"icons": [
+		{
+			"src": "icon.png",
+			"sizes": "192x192",
+			"type": "image/png"
+		},
+		{
+			"src": "icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png"
+		},
+		{
+			"src": "icon-maskable.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	]
+}
