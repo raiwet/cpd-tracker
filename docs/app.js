@@ -268,7 +268,6 @@
 	const view = () => document.querySelector('[name=view]:checked').value;
 	function showView() {
 		for (const v of ['log', 'history', 'years']) $('view-' + v).hidden = view() !== v;
-		try { sessionStorage.setItem('cpd-view', view()); } catch (e) {}
 		renderAll();
 	}
 	function go(v) { document.querySelector(`[name=view][value=${v}]`).checked = true; showView(); }
@@ -282,7 +281,7 @@
 		const done = y => { const L = all[y]; return L && L.req.member && Object.values(L.met).every(Boolean); };
 		$('year').replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => last - i).map(y => el('option', { value: y, textContent: y + (done(y) ? ' \u2713' : ''), selected: y === showYear })));
 	}
-	try { const v = sessionStorage.getItem('cpd-view'), y = Number(sessionStorage.getItem('cpd-year')); if (v) document.querySelector(`[name=view][value=${v}]`).checked = true; if (y) showYear = y; } catch (e) {}
+	try { const y = Number(sessionStorage.getItem('cpd-year')); if (y) showYear = y; } catch (e) {}  // the year, after a refresh (remember.js does the tab)
 	function pickYear(y) { try { sessionStorage.setItem('cpd-year', y); } catch (e) {} showYear = y; claimDraft = null; editingPlan = false; allYears = false; count = 50; renderAll(); }
 	$('year').addEventListener('change', () => pickYear(Number($('year').value)));
 
