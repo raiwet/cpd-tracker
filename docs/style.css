@@ -398,3 +398,18 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 @keyframes flash { from { background: color-mix(in srgb, var(--brand) 22%, transparent); } to { background: transparent; } }
 .flash, .flash > td { animation: flash 2.2s ease-out; }
 .sheet-table .date .to { color: var(--text-muted); }  /* both dates the same size; only "to" softer */
+
+/* List or Table, Add activity and the note under them stay at the top while you scroll */
+.hist-head { position: sticky; top: 0; z-index: 5; margin: 0 -25px; padding: 0.7rem 25px; background: var(--bg); }
+.hist-head > * + * { margin-top: 0.6rem; }
+.hist-head.stuck { box-shadow: 0 8px 14px -12px rgb(0 0 0 / 0.35); }
+#view-history > .hist-head + * { margin-top: 0.4rem; }
+#view-history > .hist-head { margin-top: 0 !important; }
+#view-history [data-id] { scroll-margin-top: 9rem; }  /* not hidden under the header when shown */
+@media (max-width: 600px) {
+	.hist-top { flex-wrap: nowrap; }
+	.hist-top .views { flex: 1 1 auto; }
+	.tool #add-new { flex: none; padding: 0 1rem 0 0.85rem; }
+	.wide-only { display: none; }
+	.hist-head.stuck #table-note { display: none; }  /* holding at the top: just the buttons */
+}
