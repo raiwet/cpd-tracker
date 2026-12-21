@@ -271,7 +271,7 @@
 		renderAll();
 	}
 	function go(v) { document.querySelector(`[name=view][value=${v}]`).checked = true; showView(); }
-	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', () => { backTo = null; showView(); }));  // tapping a tab yourself: no going back afterwards
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', () => { backTo = null; if (!editing) $('cancel').hidden = true; showView(); }));  // tapping a tab yourself: no going back afterwards
 
 	// One year for the whole page: the summary beside Log, Activities and Years all show it
 	let showYear = thisYear();
@@ -545,6 +545,7 @@
 	$('add-new').addEventListener('click', () => {
 		fromActivities();
 		clearForm();
+		$('cancel').hidden = false;  // back to Activities without adding
 		go('log');
 		if (showYear !== thisYear()) $('date').value = '';  // a past year: pick the day
 		scrollTo({ top: 0 });
