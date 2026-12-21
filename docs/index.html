@@ -21,6 +21,7 @@
 		<link rel="stylesheet" href="style.css">
 		<script src="/assets/tools/2026-12/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 		<script src="/assets/tools/2026-12/remember.js" data-remember="view layout"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/assets/tools/2026-12/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
 </head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
@@ -290,6 +291,24 @@
 					<p>In Settings, tap <b>Choose files</b>, or drop files anywhere on the page. You can pick several at once, like one APEGS tracker per year. You'll see what was found before anything changes, and anything already here is skipped.</p>
 					<p><b>APEGS's Annual Activity Tracker</b> (.xlsx): it reads every year's tab, including ethics, and the Summary tab's credits used each year, so your bank carries over. Credits banked from before the tracker are added as one entry for that year, if you haven't logged that year. Activities without a date are dated December 31 of their year, with a note. An older .xls file needs saving as .xlsx first.</p>
 					<p><b>A CSV</b>: the first row needs column names, in any order: <b>Date</b>, <b>Activity</b> and <b>Category</b>, plus <b>Hours</b> or <b>Credits</b>. Organizer, End date, Ethics (Yes), Verification and Notes are optional. Dates are year-month-day, like 2025-03-14. A backup downloaded from Settings imports straight back.</p>
+					<pre class="example">Date,Activity,Organizer,Category,Hours,Ethics
+2025-03-14,APEGS Ethics Module 2,APEGS,Formal Activity,1.5,Yes
+2025-04-02,Reading Economic Geology,,Informal Activity,3,</pre>
+					</section>
+					<section class="part">
+					<h3>Saving</h3>
+					<p>Everything saves on this device right away, even offline, and goes to your Google Sheet when you're online. The Sheet has a tab for each part, in plain tables: Activities (one row each, every year), Claims, Plans, Settings and Requirements. You can sort and filter them there too.</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-setup">Setting up your Google Sheet</h3>
+					<ol>
+						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
+						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
+						<li>Save, pick <b>setup</b> beside <b>Run</b>, and tap Run. Allow it (choose <b>Advanced → Go to … (unsafe)</b>, since Google hasn't reviewed your own script).</li>
+						<li>Copy the key from the <b>Execution log</b>.</li>
+						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
+						<li>Paste the address and key into Settings and tap Save. Do this once on each device.</li>
+					</ol>
 					</section>
 					<section class="part">
 					<h3>Saving to an Excel file instead</h3>
@@ -311,24 +330,6 @@
 						<li>Do the same the other way before you next work on the first computer, so both stay current.</li>
 					</ol>
 					<p>Everything comes across: activities (added, changed and deleted), CPD plans, what you claimed each year, special requirements and your details. Where something was changed on both computers, the newer version is kept. Importing the same backup twice, or an older one, changes nothing.</p>
-					<pre class="example">Date,Activity,Organizer,Category,Hours,Ethics
-2025-03-14,APEGS Ethics Module 2,APEGS,Formal Activity,1.5,Yes
-2025-04-02,Reading Economic Geology,,Informal Activity,3,</pre>
-					</section>
-					<section class="part">
-					<h3>Saving</h3>
-					<p>Everything saves on this device right away, even offline, and goes to your Google Sheet when you're online. The Sheet has a tab for each part, in plain tables: Activities (one row each, every year), Claims, Plans, Settings and Requirements. You can sort and filter them there too.</p>
-					</section>
-					<section class="part">
-					<h3 id="guide-setup">Setting up your Google Sheet</h3>
-					<ol>
-						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
-						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
-						<li>Save, pick <b>setup</b> beside <b>Run</b>, and tap Run. Allow it (choose <b>Advanced → Go to … (unsafe)</b>, since Google hasn't reviewed your own script).</li>
-						<li>Copy the key from the <b>Execution log</b>.</li>
-						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
-						<li>Paste the address and key into Settings and tap Save. Do this once on each device.</li>
-					</ol>
 					</section>
 					<section class="part">
 					<h3>Privacy</h3>
