@@ -112,6 +112,7 @@
 	}
 
 	function showSync() {
+		if (window.Safety) Safety.report({ connected: connected() || (fileMode() && !!fileHandle && fileState === 'saved'), waiting: fileMode() ? 0 : D.queue.length, problem: fileMode() ? '' : problem, retry: sync });  // warns at the top if changes are stuck
 		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
 		let text;
 		$('file-allow').hidden = !(fileMode() && fileState === 'allow');
