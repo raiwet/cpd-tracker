@@ -506,7 +506,7 @@
 	function renderLogSummary() {
 		const y = showYear, L = ledger()[y];
 		if (!L || !L.req.member) { $('log-summary').replaceChildren(); return; }
-		$('log-summary').replaceChildren(meters(L, true), adjustButton());
+		$('log-summary').replaceChildren(el('div', { className: 'log-box' }, meters(L, true)), adjustButton());  // the button sits under the box, not in it
 	}
 
 	// ── History ──────────────────────────────────
