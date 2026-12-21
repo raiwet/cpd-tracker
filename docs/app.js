@@ -743,15 +743,17 @@
 	function reportedBlock(L) {
 		const y = L.year, rep = Object.assign({}, L.reported);
 		const box = (c) => {
-			const i = el('input', { type: 'text', inputMode: 'decimal', className: 'claim-input', value: rep[c.id] ? fmt(rep[c.id]) : '' });
+			const one = n => Number(n).toFixed(1);  // one decimal place, like APEGS Central
+			const i = el('input', { type: 'text', inputMode: 'decimal', className: 'claim-input', value: rep[c.id] ? one(rep[c.id]) : '', placeholder: '0.0' });
 			i.setAttribute('aria-label', `${c.name}, credits reported`);
-			i.addEventListener('input', () => { const n = R.num(i.value); if (n > 0) rep[c.id] = n; else delete rep[c.id]; update(); });
+			i.addEventListener('input', () => { const n = R.num(i.value); if (n > 0) rep[c.id] = R.round(n); else delete rep[c.id]; update(); });
+			i.addEventListener('blur', () => { const n = R.num(i.value); i.value = n > 0 ? one(n) : ''; });
 			return i;
 		};
-		const eth = el('input', { type: 'checkbox', checked: !!rep.ethics });
+		const eth = el('input', { type: 'checkbox', className: 'box-check', checked: !!rep.ethics, id: 'rep-ethics' });
 		eth.addEventListener('change', () => { if (eth.checked) rep.ethics = 1; else delete rep.ethics; update(); });
 		const logged = c => { const n = c.id === 'practice' ? 0 : (L.earned[c.id] || 0); return n ? `${fmt(n)} logged` : ''; };
-		const totalCell = el('td', { className: 'claim-total' }), line = el('p', { className: 'small muted' });
+		const totalBox = el('span', { className: 'total-box' }), totalCell = el('td', {}, totalBox), line = el('p', { className: 'small muted' });
 		const save = el('button', { type: 'button', className: 'main', textContent: L.recorded ? 'Save changes' : 'Save as reported', disabled: true, onclick: () => {
 			const clean = Object.fromEntries(Object.entries(rep).filter(([, v]) => v > 0));
 			if (Object.keys(clean).length) D.claims[y] = { [y]: clean }; else delete D.claims[y];
@@ -761,7 +763,7 @@
 		const start = JSON.stringify(L.reported);
 		function update() {
 			const t = R.oldTotals(rep);
-			totalCell.textContent = fmt(t.total);
+			totalBox.textContent = t.total.toFixed(1);
 			const over = R.OLD_CATS.filter(c => (rep[c.id] || 0) > c.max).map(c => c.name);
 			line.textContent = `${fmt(t.total)} of ${fmt(L.req.credits)} credits, in ${t.categories} of ${L.req.categories} categories, ethics ${t.ethics ? 'done' : 'not ticked'}.` + (over.length ? ` Over the maximum, so only the maximum counts: ${over.join(', ')}.` : '');
 			save.disabled = JSON.stringify(Object.fromEntries(Object.entries(rep).filter(([, v]) => v > 0))) === start;
@@ -771,7 +773,7 @@
 			el('div', { className: 'table-wrap' }, el('table', { className: 'grid claim reported' },
 				el('thead', {}, el('tr', {}, ...['Category', 'Credits', '', ''].map(h => el('th', { textContent: h })))),
 				el('tbody', {},
-					el('tr', {}, el('th', { scope: 'row', textContent: 'Ethics training' }), el('td', {}, el('label', { className: 'check' }, eth, 'Yes')), el('td'), el('td')),
+					el('tr', {}, el('th', { scope: 'row' }, el('label', { htmlFor: 'rep-ethics', textContent: 'Ethics training' })), el('td', {}, el('span', { className: 'check-cell' }, eth)), el('td', {}, el('label', { htmlFor: 'rep-ethics', className: 'muted small', textContent: 'Yes' })), el('td')),
 					...R.OLD_CATS.map(c => el('tr', {}, el('th', { scope: 'row', textContent: c.name }), el('td', {}, box(c)), el('td', { className: 'muted small', textContent: `max ${c.max}` }), el('td', { className: 'muted small', textContent: logged(c) }))),
 					el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), totalCell, el('td'), el('td'))))),
 			line,

@@ -434,3 +434,19 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 	#print-sheet .p-evlist th:nth-child(6) { text-align: left; }
 	#print-sheet .p-evlist td:nth-child(2) { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* What you reported, before 2024: boxes, a matching tick box, and the total in a shaded box the same size */
+.reported th, .reported td { vertical-align: middle; }
+.reported tbody th label { font-weight: inherit; margin: 0; cursor: pointer; }
+.reported td:nth-child(3) label { margin: 0; cursor: pointer; }
+.tool .reported .claim-input { width: 4.6rem; }
+.check-cell, .total-box { display: inline-flex; align-items: center; box-sizing: border-box; width: 4.6rem; min-height: 38px; vertical-align: middle; }
+.check-cell { justify-content: center; }
+.total-box { justify-content: flex-end; padding: 0 0.6rem; border-radius: var(--box-radius); background: var(--pill-bg); font-weight: 700; }
+.tool input.box-check { -webkit-appearance: none; appearance: none; display: inline-grid; place-content: center; width: 26px; height: 26px; margin: 0; border: 2px solid var(--brand); border-radius: 8px; background: var(--box-bg); cursor: pointer; }
+.tool input.box-check::before { content: ""; width: 12px; height: 7px; margin-top: -3px; border: solid var(--brand-ink); border-width: 0 0 3px 3px; transform: rotate(-45deg) scale(0); transition: transform 0.12s; }
+.tool input.box-check:checked { background: var(--brand); }
+.tool input.box-check:checked::before { transform: rotate(-45deg) scale(1); }
+.tool input.box-check:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.tool .reported label { display: inline; margin: 0; font-size: inherit; font-weight: 400; line-height: inherit; color: inherit; }
+.tool .reported td:nth-child(3) label { font-size: 0.95rem; color: var(--text-muted); }
