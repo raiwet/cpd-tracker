@@ -463,3 +463,7 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 @media (max-width: 460px) { .des-row { flex-wrap: wrap; } .des-row > input { flex-basis: 100%; } }
 .tool .des-row label.des-from { display: flex; flex-direction: row; align-items: center; }
 .tool .des-row input { min-height: 48px; box-sizing: border-box; }
+.guide-table th, .guide-table td { text-align: left !important; vertical-align: top; font-size: 0.92rem; }
+.guide-table tbody th { white-space: normal !important; font-weight: 600 !important; }
+.grid td.eth-claim { text-align: left !important; }
+.eth-claim .check { display: inline-flex; gap: 0.6rem; font-weight: 400; }

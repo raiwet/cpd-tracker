@@ -13,10 +13,10 @@ const R = (function () {
 	];
 	const cat = id => CATS.find(c => c.id === id);
 
-	// The program before 2024 (to the 2023 reporting year): 80 credits a year from at least 3 of six
+	// The program from 2019 (the first year reporting was required) to 2023: 80 credits a year from at least 3 of six
 	// categories, each with a yearly maximum, plus an hour of verifiable ethics (March 2021 program document).
 	// For those years you record what you reported; they don't bank into 2024 onwards.
-	const OLD_UNTIL = 2023;
+	const OLD_UNTIL = 2023, FIRST_REQUIRED = 2019;  // CPD reporting became required for the 2019 year
 	const isOld = y => Number(y) <= OLD_UNTIL;
 	const OLD_CATS = [
 		{ id: 'practice', name: 'Professional Practice', max: 50 },
@@ -93,6 +93,7 @@ const R = (function () {
 		const start = joined ? Number(joined.slice(0, 4)) : 0;
 		let r = { member: true, credits: 30, verifiable: 12, categories: 2, ethics: true, why: '' };
 		if (start && year < start) return { member: false, credits: 0, verifiable: 0, categories: 0, ethics: false, why: 'Before you joined APEGS.' };
+		if (year < FIRST_REQUIRED) return { member: false, credits: 0, verifiable: 0, categories: 0, ethics: false, why: `APEGS didn't require CPD reporting before ${FIRST_REQUIRED}.` };
 		if (isOld(year)) {
 			r = { member: true, old: true, credits: 80, verifiable: 0, categories: 3, ethics: true, why: 'The CPD program before 2024.' };
 			if (start && year === start) {
@@ -134,10 +135,11 @@ const R = (function () {
 	// You report only what you need each year, and bank the rest for up to two years (section 4.4).
 	// A claim is { [fromYear]: { [category]: credits } } for one reporting year.
 
-	const sumClaim = (claim, test) => round(Object.values(claim).reduce((n, cats) => n + Object.entries(cats).reduce((m, [c, v]) => m + (test(c) ? v : 0), 0), 0));
+	// A claim can also hold ethics: 1 (you reported your ethics hour), which isn't credits in a category
+	const sumClaim = (claim, test) => round(Object.values(claim).reduce((n, cats) => n + Object.entries(cats).reduce((m, [c, v]) => m + (c !== 'ethics' && test(c) ? v : 0), 0), 0));
 	const claimTotals = claim => {
 		const byCat = {};
-		for (const cats of Object.values(claim)) for (const [c, v] of Object.entries(cats)) if (v > 0) byCat[c] = round((byCat[c] || 0) + v);
+		for (const cats of Object.values(claim)) for (const [c, v] of Object.entries(cats)) if (v > 0 && c !== 'ethics') byCat[c] = round((byCat[c] || 0) + v);
 		return { total: sumClaim(claim, () => true), verifiable: sumClaim(claim, c => cat(c) && cat(c).verifiable), categories: Object.keys(byCat).length, byCat };
 	};
 
@@ -215,18 +217,19 @@ const R = (function () {
 			const claim = rec ? rec : (req.member ? suggest(req, avail, y) : {});
 			const over = [];
 			for (const [fy, cats] of Object.entries(claim)) for (const [c, v] of Object.entries(cats)) {
+				if (c === 'ethics') continue;
 				const have = (left[fy] && left[fy][c]) || 0;
 				if (v > have + 0.001) over.push({ year: Number(fy), cat: c, by: round(v - have) });
 				if (left[fy]) left[fy][c] = round(Math.max(0, have - v));
 			}
-			const t = claimTotals(claim), eh = ethicsHours(entries, y);
+			const t = claimTotals(claim), ethicsTicked = !!(rec && rec[y] && rec[y].ethics), eh = Math.max(ethicsHours(entries, y), ethicsTicked ? 1 : 0);
 			const expiring = {};
 			if (left[y - 2] && same(y - 2)) for (const [c, v] of Object.entries(left[y - 2])) if (v > 0) expiring[c] = v;
 			const bank = {};
 			for (const fy of [y - 1, y]) if (left[fy] && same(fy)) for (const [c, v] of Object.entries(left[fy])) if (v > 0) { bank[fy] = bank[fy] || {}; bank[fy][c] = v; }
 			years[y] = {
 				year: y, req, earned: shown[y] || {}, earnedTotal: round(Object.values(shown[y] || {}).reduce((a, b) => a + b, 0)), carried: carried.filter(e => yearOf(e) === y).length > 0, avail, claim, recorded: !!rec, totals: t, ethicsHours: eh, over,
-				met: { credits: t.total >= req.credits - 0.001, verifiable: t.verifiable >= req.verifiable - 0.001, categories: t.categories >= req.categories, ethics: !req.ethics || eh >= 1 },
+				met: { credits: t.total >= req.credits - 0.001, verifiable: t.verifiable >= req.verifiable - 0.001, categories: t.categories >= req.categories, ethics: !req.ethics || eh >= 1 || ethicsTicked },
 				expiring, bank,
 			};
 		}
