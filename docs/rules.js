@@ -74,7 +74,7 @@ const R = (function () {
 			r = { member: true, credits: c, verifiable: v, categories: months === 1 ? 0 : 2, ethics: true, why: `Your first year: ${months} month${months === 1 ? '' : 's'} as a member.` };
 		}
 		const o = overrides && overrides[year];
-		if (o) r = { member: true, credits: num(o.credits) === '' ? r.credits : num(o.credits), verifiable: num(o.verifiable) === '' ? r.verifiable : num(o.verifiable), categories: num(o.categories) === '' ? r.categories : num(o.categories), ethics: o.ethics !== false, why: o.reason || 'Set for this year in Settings.' };
+		if (o) r = { member: true, credits: num(o.credits) === '' ? r.credits : num(o.credits), verifiable: num(o.verifiable) === '' ? r.verifiable : num(o.verifiable), categories: num(o.categories) === '' ? r.categories : num(o.categories), ethics: o.ethics !== false, why: o.reason || 'Changed for this year.' };
 		return r;
 	}
 

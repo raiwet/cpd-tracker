@@ -28,10 +28,13 @@
 			<img class="logo" src="icon.svg" alt="">
 			<h1>CPD Tracker</h1>
 
-			<div class="choices views" role="radiogroup" aria-label="View">
-				<label><input type="radio" name="view" value="log" checked><span>Log</span></label>
-				<label><input type="radio" name="view" value="history"><span>History</span></label>
-				<label><input type="radio" name="view" value="years"><span>Years</span></label>
+			<div class="top-row">
+				<div class="choices views" role="radiogroup" aria-label="View">
+					<label><input type="radio" name="view" value="log" checked><span>Log</span></label>
+					<label><input type="radio" name="view" value="history"><span>Activities</span></label>
+					<label><input type="radio" name="view" value="years"><span>Years</span></label>
+				</div>
+				<div class="year-box"><label for="year">Year</label><select id="year"></select></div>
 			</div>
 			<div class="bar">
 				<p class="sync muted" id="sync" role="status"></p>
@@ -71,7 +74,7 @@
 					<label class="check"><input type="checkbox" id="ethics"> Ethics training</label>
 					<p class="hint muted">Counts toward the year's verifiable ethics hour.</p>
 				</div>
-				<div><label for="verif" id="verif-label">Proof of completion <span class="muted" style="font-weight: 400">(certificate, transcript, agenda, or a link)</span></label><input id="verif" type="text" autocomplete="off"></div>
+				<div><label for="verif" id="verif-label">Evidence of completion <span class="muted" style="font-weight: 400">(certificate, transcript, agenda, or a link)</span></label><input id="verif" type="text" autocomplete="off"></div>
 				<div><label for="notes">Notes <span class="muted" style="font-weight: 400">(optional)</span></label><textarea id="notes" rows="2"></textarea></div>
 				<div class="row">
 					<button type="button" class="main" id="save">Add activity</button>
@@ -81,21 +84,29 @@
 				<div class="log-summary side" id="log-summary"></div>
 			</section>
 
-			<!-- ── History ─────────────────────────── -->
+			<!-- ── Activities─────────────────────────── -->
 			<section id="view-history" hidden>
-				<div class="search-row" role="search"><input id="search" type="text" placeholder="Search your log" aria-label="Search" autocomplete="off" enterkeyhint="search"></div>
-				<div class="filters">
-					<select id="filter-year" aria-label="Year"></select>
-					<select id="filter-cat" aria-label="Category"></select>
+				<div class="choices views two-way small-tabs" role="radiogroup" aria-label="Show as">
+					<label><input type="radio" name="layout" value="list" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>List</span></label>
+					<label><input type="radio" name="layout" value="table"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Table</span></label>
 				</div>
-				<p class="found muted" id="found" role="status"></p>
-				<div id="history"></div>
-				<div class="row"><button type="button" id="more" hidden>Show more</button></div>
+				<div id="list-box">
+					<div class="filters">
+						<div class="search-row" role="search"><input id="search" type="text" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"></div>
+						<select id="filter-cat" aria-label="Category"></select>
+					</div>
+					<p class="found muted" id="found" role="status"></p>
+					<div id="history"></div>
+					<div class="row"><button type="button" id="more" hidden>Show more</button></div>
+				</div>
+				<div id="table-box" hidden>
+					<p class="muted small">Laid out like APEGS's Annual Activity Tracker. Change anything right in the table: it saves when you leave the box. The pencil opens the full form, for location and notes.</p>
+					<div id="table-body"></div>
+				</div>
 			</section>
 
 			<!-- ── Years ───────────────────────────── -->
 			<section id="view-years" hidden>
-				<div class="choices years-pick" id="year-pick" role="radiogroup" aria-label="Year"></div>
 				<div id="year-body"></div>
 				<div class="row print-row"><button type="button" id="print"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span>Print or save as PDF</span></button></div>
 			</section>
@@ -134,13 +145,14 @@
 					<section class="part">
 					<h3 style="margin-top: 0">Saving</h3>
 					<p class="muted">Everything saves on this device as you go. Choose where else it goes.</p>
-					<div class="choices" id="store" role="radiogroup" aria-label="Save to">
+					<div class="choices views two-way" id="store" role="radiogroup" aria-label="Save to">
 						<label><input type="radio" name="store" value="sheet"><span>Google Sheet</span></label>
-						<label><input type="radio" name="store" value="file"><span>Excel file on this computer</span></label>
+						<label><input type="radio" name="store" value="file"><span>Excel</span></label>
 					</div>
 					<div id="file-box" hidden>
 						<p class="sheet-state" id="file-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="file-state-text"></span></p>
-						<p class="muted">The file is saved after every change, with the same tabs as the Google Sheet, and read back when you open the tracker. Keep it anywhere on this computer or a network drive.</p>
+						<p class="muted">An Excel file on this computer, for when Google is blocked. It's saved after every change, with every year in it and the same tabs as the Google Sheet. Before each save the tracker reads the file and keeps anything in it, so earlier years are never lost. Keep it anywhere on this computer or a network drive.</p>
+						<p class="muted">To move it to your Google Sheet, import this file on a computer that saves to the Sheet.</p>
 						<div class="row"><button type="button" class="main" id="file-new">Make a new file</button><button type="button" id="file-open">Use an existing one</button></div>
 						<p class="muted" id="file-status" role="status"></p>
 					</div>
@@ -167,19 +179,11 @@
 					<p class="muted" id="details-status" role="status"></p>
 					</section>
 					<section class="part">
-					<h3>A year with different requirements</h3>
-					<p class="muted">For an approved variation, or anything else that changes a year's requirements. Your first year is worked out from the date you joined, so it doesn't need one.</p>
+					<h3>Different requirements for a year</h3>
+					<p class="muted">Most years need 30 credits, 12 of them verifiable, from at least 2 categories, plus an hour of verifiable ethics. If APEGS approved something different for a year (a variation for leave or illness, say), set that year here.</p>
+					<p class="muted">Your first year doesn't need this: it's worked out from the date you joined.</p>
 					<ul class="req-list" id="req-list"></ul>
-					<div class="two">
-						<div><label for="req-year">Year</label><input id="req-year" type="text" inputmode="numeric" maxlength="4"></div>
-						<div><label for="req-credits">Credits</label><input id="req-credits" type="text" inputmode="decimal"></div>
-						<div><label for="req-verifiable">Verifiable credits</label><input id="req-verifiable" type="text" inputmode="decimal"></div>
-						<div><label for="req-categories">Categories</label><input id="req-categories" type="text" inputmode="numeric"></div>
-					</div>
-					<label class="check"><input type="checkbox" id="req-ethics" checked> Needs an hour of ethics</label>
-					<div><label for="req-reason">Reason <span class="muted" style="font-weight: 400">(optional)</span></label><input id="req-reason" type="text" placeholder="Variation approved in May"></div>
-					<div class="row"><button type="button" id="req-add">Save for that year</button></div>
-					<p class="muted" id="req-status" role="status"></p>
+					<div class="row"><button type="button" id="req-new">Set a year's requirements</button></div>
 					</section>
 					<section class="part">
 					<h3>Import</h3>
@@ -195,6 +199,25 @@
 				</div>
 			</dialog>
 
+			<!-- ── Requirements for one year ───────── -->
+			<dialog id="req-dialog" aria-labelledby="req-title">
+				<div class="dialog-head"><h2 id="req-title">Requirements for a year</h2><button type="button" data-close>Cancel</button></div>
+				<div class="dialog-body">
+					<div><label for="req-year">Which year</label><select id="req-year"></select></div>
+					<p class="muted" id="req-standard"></p>
+					<p>What APEGS needs from you that year:</p>
+					<div class="req-fields">
+						<label for="req-credits">Credits in total</label><input id="req-credits" type="text" inputmode="decimal">
+						<label for="req-verifiable">Of those, verifiable</label><input id="req-verifiable" type="text" inputmode="decimal">
+						<label for="req-categories">From how many categories</label><input id="req-categories" type="text" inputmode="numeric">
+					</div>
+					<label class="check"><input type="checkbox" id="req-ethics" checked> An hour of verifiable ethics</label>
+					<div><label for="req-reason">Why <span class="muted" style="font-weight: 400">(optional, shown on the year)</span></label><input id="req-reason" type="text" placeholder="Variation approved in May for parental leave"></div>
+					<p class="req-preview" id="req-preview" role="status"></p>
+					<div class="row"><button type="button" class="main" id="req-add">Save</button><button type="button" class="quiet" id="req-remove" hidden>Go back to the standard requirements</button></div>
+				</div>
+			</dialog>
+
 			<!-- ── Guide ───────────────────────────── -->
 			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
 				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
@@ -207,7 +230,7 @@
 					</section>
 					<section class="part">
 					<h3>The five categories</h3>
-					<p><b>Verifiable</b>: they need proof from someone else, like a certificate.</p>
+					<p><b>Verifiable</b>: they need evidence from someone else, like a certificate.</p>
 					<ul>
 						<li><b>Formal Activity</b>: structured courses, webinars, employer training and university classes. 1 hour = 1 credit.</li>
 						<li><b>Presenting</b>: technical or professional presentations outside your normal job. Only the time presenting counts.</li>
@@ -222,8 +245,10 @@
 					<section class="part">
 					<h3>Logging</h3>
 					<p>APEGS wants the date, a clear description, the organizer, the hours and credits, and the category for each activity. A clear description says what it was: "Reading the Journal of Structural Geology", not "reading". Log it in the year it happened; split anything that runs past December 31.</p>
-					<p><b>Location</b> is optional: type a place, like Regina or Online, pick one you've used, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town on OpenStreetMap, only when you tap it. Pinned places get a map link, and History search finds them.</p>
-					<p>For verifiable activities, note the proof: what it is and where you keep it, or a link to it. You can find anything still missing proof in History.</p>
+					<p><b>Location</b> is optional: type a place, like Regina or Online, pick one you've used, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town on OpenStreetMap, only when you tap it. Pinned places get a map link, and Activities search finds them.</p>
+					<p>For verifiable activities, note the evidence: what it is and where you keep it, or a link to it. You can find anything still missing evidence in Activities.</p>
+					<p><b>The year</b> beside the tabs picks the year for the whole page: the summary beside Log, Activities and Years.</p>
+					<p><b>Activities</b> shows the year as a <b>List</b>, or as a <b>Table</b> laid out like APEGS's Annual Activity Tracker: one table per category, with totals and a credit summary. Change anything right in the table, and it saves when you leave the box. Type into the last row of a category to add an activity. The pencil opens the full form, for location and notes; the bin deletes, with Undo.</p>
 					<p><b>Ethics</b>: tick it on structured ethics training, like APEGS's free ethics modules. Its hours count toward the year's ethics hour and as Formal Activity credits. The Professional Practice Exam doesn't count.</p>
 					</section>
 					<section class="part">
@@ -248,13 +273,14 @@
 					</section>
 					<section class="part">
 					<h3>Saving to an Excel file instead</h3>
-					<p>If a computer can't reach Google (a work network that blocks it), it can save to an Excel file on that computer instead. In Settings, under Saving, choose <b>Excel file on this computer</b>, then <b>Make a new file</b> (or <b>Use an existing one</b> the tracker made before).</p>
+					<p>If a computer can't reach Google (a work network that blocks it), it can save to an Excel file on that computer instead. In Settings, under Saving, choose <b>Excel</b>, then <b>Make a new file</b> (or <b>Use an existing one</b> the tracker made before).</p>
 					<ul>
-						<li>The file is updated after every change, with the same tabs as the Google Sheet, and read back each time you open the tracker.</li>
+						<li>The file is updated after every change, with every year in it and the same tabs as the Google Sheet. It's read back each time you open the tracker.</li>
+						<li>Earlier years are safe: before each save the tracker reads the file and keeps anything in it that it doesn't have. Something only goes if you delete it in the tracker.</li>
 						<li>It needs Chrome or Edge on a computer. Each visit the browser asks once before the page may change the file: tap <b>Allow</b> beside the saving line.</li>
 						<li>Excel locks a file while it's open, so close it there for the tracker to save. It tries again on its own.</li>
 						<li>Don't type into the file in Excel: the tracker rewrites it, and your typing would be lost. Make changes in the tracker.</li>
-						<li>To bring it home, import the file there (Settings, Import). You'll see what it would change first.</li>
+						<li>To move it to your Google Sheet, import the file on a computer that saves to the Sheet (Settings, Import). You'll see what it would change first, and the newer version of anything wins. Switching this computer back to Google Sheet does the same.</li>
 					</ul>
 					<p>This choice is for this computer only. Your other devices keep saving to the Google Sheet.</p>
 					<h3>Between two computers without sync</h3>
