@@ -192,6 +192,16 @@
 				</div>
 			</dialog>
 
+			<!-- ── Deleting an activity ────────────── -->
+			<dialog id="del-dialog" class="small-dialog" aria-labelledby="del-title">
+				<div class="dialog-head"><h2 id="del-title">Delete this activity?</h2><button type="button" data-close>Cancel</button></div>
+				<div class="dialog-body">
+					<p id="del-what"></p>
+					<p class="muted small">It's removed here and from your Google Sheet or Excel file. You can undo it for a few seconds afterwards.</p>
+					<div class="row"><button type="button" class="danger" id="del-go">Delete</button><button type="button" id="del-cancel">Keep it</button></div>
+				</div>
+			</dialog>
+
 			<!-- ── Requirements for one year ───────── -->
 			<dialog id="req-dialog" aria-labelledby="req-title">
 				<div class="dialog-head"><h2 id="req-title">Adjust annual requirements</h2><button type="button" data-close>Cancel</button></div>

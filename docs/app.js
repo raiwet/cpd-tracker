@@ -296,6 +296,7 @@
 		clearTimeout(toastTimer);
 		$('toast-text').textContent = text;
 		$('toast-undo').hidden = !undo;
+		t.classList.toggle('danger', !!undo);  // a deletion: red, with Undo
 		$('toast-undo').onclick = () => { hide(); undo(); };
 		// An open pop-up blocks taps outside it, so the toast goes inside the top one (or back under the page)
 		const host = [...document.querySelectorAll('dialog[open]')].pop() || $('toast-home');
@@ -450,9 +451,18 @@
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
 		if (!e) return;
-		clearForm();
-		removeEntry(e);
+		askDelete(e, () => { clearForm(); removeEntry(e); });
 	});
+	// Ask first: what it is, and that it can be undone for a few seconds
+	let onDelete = null;
+	function askDelete(e, then) {
+		onDelete = then;
+		$('del-what').replaceChildren(el('b', { textContent: e.title }), el('br'), `${e.date} \u00b7 ${R.cat(e.cat).short} \u00b7 ${plural(R.credits(e), 'credit', 'credits')}`);
+		$('del-dialog').showModal();
+		$('del-cancel').focus();
+	}
+	$('del-go').addEventListener('click', () => { $('del-dialog').close(); const f = onDelete; onDelete = null; if (f) f(); });
+	$('del-cancel').addEventListener('click', () => { onDelete = null; $('del-dialog').close(); });
 	function removeEntry(e) {
 		delete D.entries[e.id];
 		D.deleted[e.id] = new Date().toISOString();
@@ -583,7 +593,7 @@
 		b1.setAttribute('aria-label', `Edit ${e.title}`);
 		b2.setAttribute('aria-label', `Delete ${e.title}`);
 		b1.addEventListener('click', () => edit(e.id));
-		b2.addEventListener('click', () => removeEntry(e));
+		b2.addEventListener('click', () => askDelete(e, () => removeEntry(e)));
 		const k = R.kind(e.kind);
 		return el('tr', {},
 			el('td', {}, e.title, k ? el('div', { className: 'small muted', textContent: k.name }) : null),

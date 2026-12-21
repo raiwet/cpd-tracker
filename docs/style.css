@@ -378,3 +378,14 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .status { align-self: baseline; line-height: 1.2; }
 .status::before { align-self: center; }
 .yg-main > :first-child, .yg-side > :first-child, .yg-side > .card > h3:first-child { margin-top: 0 !important; }
+
+/* Deleting: red, so it can't be mistaken for anything else */
+:where(html) { --danger: #b42318; --danger-ink: #fff; }
+@media (prefers-color-scheme: dark) { :where(html) { --danger: #d92d20; } }
+.toast.danger { background: var(--danger); color: var(--danger-ink); }
+.tool .toast.danger button { background: #fff; color: var(--danger); }  /* Undo: white, so it stands out on the red */
+.tool .toast.danger button:hover { background: #fde8e7; }
+.tool button.danger.danger.danger { border-color: var(--danger); background: var(--danger); color: var(--danger-ink); font-weight: 600; }
+.tool button.danger.danger.danger:hover { background: color-mix(in srgb, var(--danger) 88%, #000); }
+dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
+#del-what { line-height: 1.5; }
