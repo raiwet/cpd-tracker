@@ -268,6 +268,7 @@
 	const view = () => document.querySelector('[name=view]:checked').value;
 	function showView() {
 		for (const v of ['log', 'history', 'years']) $('view-' + v).hidden = view() !== v;
+		try { sessionStorage.setItem('cpd-view', view()); } catch (e) {}
 		renderAll();
 	}
 	function go(v) { document.querySelector(`[name=view][value=${v}]`).checked = true; showView(); }
@@ -281,7 +282,8 @@
 		const done = y => { const L = all[y]; return L && L.req.member && Object.values(L.met).every(Boolean); };
 		$('year').replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => last - i).map(y => el('option', { value: y, textContent: y + (done(y) ? ' \u2713' : ''), selected: y === showYear })));
 	}
-	function pickYear(y) { showYear = y; claimDraft = null; editingPlan = false; allYears = false; count = 50; renderAll(); }
+	try { const v = sessionStorage.getItem('cpd-view'), y = Number(sessionStorage.getItem('cpd-year')); if (v) document.querySelector(`[name=view][value=${v}]`).checked = true; if (y) showYear = y; } catch (e) {}
+	function pickYear(y) { try { sessionStorage.setItem('cpd-year', y); } catch (e) {} showYear = y; claimDraft = null; editingPlan = false; allYears = false; count = 50; renderAll(); }
 	$('year').addEventListener('change', () => pickYear(Number($('year').value)));
 
 	// ── Log an activity ──────────────────────────
@@ -469,11 +471,11 @@
 	}
 
 	// A line under the form: where this year stands
+	const adjustButton = () => el('button', { type: 'button', className: 'adjust', textContent: 'Adjust annual requirements', onclick: () => openReq(showYear) });
 	function renderLogSummary() {
 		const y = showYear, L = ledger()[y];
 		if (!L || !L.req.member) { $('log-summary').replaceChildren(); return; }
-		$('log-summary').replaceChildren(el('p', {}, el('b', { textContent: y === thisYear() ? `${y} so far: ` : `${y}: ` }), `${fmt(L.earnedTotal)} credits earned. `, el('a', { href: '#', textContent: 'See the year', onclick: e => { e.preventDefault(); go('years'); } })));
-		$('log-summary').append(meters(L, true));
+		$('log-summary').replaceChildren(meters(L, true), adjustButton());
 	}
 
 	// ── History ──────────────────────────────────
@@ -607,21 +609,22 @@
 		rows.push(row('Credits', t.total, r.credits, L.met.credits));
 		rows.push(row('Verifiable', t.verifiable, r.verifiable, L.met.verifiable));
 		if (r.categories) rows.push(row('Categories', t.categories, r.categories, L.met.categories));
-		if (r.ethics) rows.push(row('Ethics', L.ethicsHours, 1, L.met.ethics, ' h'));
+		if (r.ethics) rows.push(row('Ethics', L.ethicsHours, 1, L.met.ethics));
 		return el('div', { className: 'meters' + (compact ? ' compact' : '') }, ...rows);
 	}
 	function renderYears() {
 		const all = ledger(), L = all[showYear], box = $('year-body');
-		const change = el('button', { type: 'button', className: 'link', textContent: 'Different for this year?', onclick: () => openReq(showYear) });
-		if (!L || !L.req.member) { $('print-home').append($('print')); box.replaceChildren(el('p', { className: 'muted' }, L ? L.req.why + ' Nothing is needed this year. ' : 'Nothing for this year. ', change)); return; }
+		const change = adjustButton();
+		if (!L || !L.req.member) { $('print-home').append($('print')); box.replaceChildren(el('p', { className: 'muted' }, L ? L.req.why + ' Nothing is needed this year.' : 'Nothing for this year.'), change); return; }
 		const past = showYear < thisYear(), allMet = Object.values(L.met).every(Boolean);
 		const status = allMet ? 'Requirements met' : past ? 'Requirements not met' : 'In progress';
 		const part = (cls, ...kids) => el('div', { className: cls }, ...kids.filter(Boolean));
 		box.replaceChildren(el('div', { className: 'year-grid' },
 			part('yg-main',
-				el('div', { className: 'year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'badge' + (allMet ? ' ok' : past ? ' bad' : ''), textContent: status })),
-				el('p', { className: 'muted small' }, [L.req.why, `Needs ${fmt(L.req.credits)} credits (${fmt(L.req.verifiable)} verifiable)${L.req.categories ? ` in ${L.req.categories} categories` : ''}${L.req.ethics ? ', and an hour of verifiable ethics' : ''}.`, showYear === thisYear() ? `Report it online by January 31, ${showYear + 1}.` : ''].filter(Boolean).join(' ') + ' ', change),
+				el('div', { className: 'year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'status' + (allMet ? ' ok' : past ? ' bad' : ''), textContent: status })),
+				el('p', { className: 'muted small' }, [L.req.why, `Needs ${fmt(L.req.credits)} credits (${fmt(L.req.verifiable)} verifiable)${L.req.categories ? ` in ${L.req.categories} categories` : ''}${L.req.ethics ? ', and an hour of verifiable ethics' : ''}.`, showYear === thisYear() ? `Report it online by January 31, ${showYear + 1}.` : ''].filter(Boolean).join(' ')),
 				meters(L),
+				change,
 				L.carried ? el('p', { className: 'small muted', textContent: `Includes credits carried over from the APEGS tracker. They count only from the year it says they were still banked going into.` }) : null,
 				L.req.ethics && !L.met.ethics ? el('p', { className: 'warn', textContent: `No verifiable ethics hour yet${L.ethicsHours ? ` (${fmt(L.ethicsHours)} h so far)` : ''}. Tick "Ethics" on a verifiable activity, like an APEGS ethics module.` }) : null),
 			part('yg-side', earnedBlock(L)),
@@ -833,7 +836,6 @@
 		showFile();
 		fillConnection();
 		fillDetails();
-		renderReqs();
 		$('settings').showModal();
 	});
 
@@ -872,14 +874,6 @@
 	// ── Settings: a year with different requirements ──
 
 	function reqText(r) { return `${fmt(r.credits)} credits, ${fmt(r.verifiable)} verifiable, from ${fmt(r.categories)} ${Number(r.categories) === 1 ? 'category' : 'categories'}${r.ethics === false ? ', no ethics hour' : ', plus an hour of ethics'}`; }
-	function renderReqs() {
-		const ys = Object.keys(D.reqs).sort().reverse();
-		$('req-list').replaceChildren(...(ys.length ? ys.map(y => {
-			const r = D.reqs[y];
-			const b = el('button', { type: 'button', textContent: 'Change', onclick: () => openReq(Number(y)) });
-			return el('li', {}, el('span', {}, el('b', { textContent: y }), ` ${reqText(r)}.${r.reason ? ` ${r.reason}` : ''}`), b);
-		}) : [el('li', { className: 'muted', textContent: 'None yet: every year uses the standard requirements.' })]));
-	}
 	// A pop-up for one year: shows what the year needs without a change, starts from that, and says what it will be
 	function openReq(y) {
 		const first = Math.min(firstYear(), thisYear() - 5), last = Math.max(lastYear(), thisYear()) + 1;
@@ -906,14 +900,13 @@
 	}
 	$('req-year').addEventListener('change', fillReq);
 	for (const id of ['req-credits', 'req-verifiable', 'req-categories', 'req-ethics']) $(id).addEventListener('input', reqPreview);
-	$('req-new').addEventListener('click', () => openReq(showYear));
 	$('req-add').addEventListener('click', () => {
 		const y = Number($('req-year').value), d = reqDraft();
 		D.reqs[y] = d;
 		stamp('reqs', y);
 		queue({ type: 'reqs' });
 		$('req-dialog').close();
-		renderReqs(); renderAll(); sync();
+		renderAll(); sync();
 		say(`Saved: ${y} needs ${reqText(d)}.`);
 	});
 	$('req-remove').addEventListener('click', () => {
@@ -922,7 +915,7 @@
 		stamp('reqs', y);
 		queue({ type: 'reqs' });
 		$('req-dialog').close();
-		renderReqs(); renderAll(); sync();
+		renderAll(); sync();
 		say(`${y} is back to the standard requirements.`);
 	});
 
@@ -1248,7 +1241,7 @@
 	function renderAll() {
 		renderPlaces();
 		$('print-sheet').replaceChildren();
-		if ($('settings').open) { if (!editingDetails) fillDetails(); renderReqs(); }
+		if ($('settings').open) { if (!editingDetails) fillDetails(); }
 		renderYearSelect();
 		if (view() === 'log') renderLogSummary();
 		if (view() === 'history') renderHistory();
@@ -1256,7 +1249,7 @@
 	}
 	$('date').max = $('end').max = '9999-12-31';  // future dates are fine for planned courses; the year view counts by date
 	clearForm();
-	renderAll();
+	showView();  // the tab you were on, if the page was refreshed
 	showSync();
 	if (fileMode()) startFile(); else sync();
 	addEventListener('online', sync);

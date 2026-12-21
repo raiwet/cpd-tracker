@@ -179,13 +179,6 @@
 					<p class="muted" id="details-status" role="status"></p>
 					</section>
 					<section class="part">
-					<h3>Different requirements for a year</h3>
-					<p class="muted">Most years need 30 credits, 12 of them verifiable, from at least 2 categories, plus an hour of verifiable ethics. If APEGS approved something different for a year (a variation for leave or illness, say), set that year here.</p>
-					<p class="muted">Your first year doesn't need this: it's worked out from the date you joined.</p>
-					<ul class="req-list" id="req-list"></ul>
-					<div class="row"><button type="button" id="req-new">Set a year's requirements</button></div>
-					</section>
-					<section class="part">
 					<h3>Import</h3>
 					<p class="muted">Bring in APEGS's Annual Activity Tracker (.xlsx), one or several, or a CSV. You can also drop files anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how.</p>
 					<div class="row"><button type="button" id="import-pick">Choose files</button></div>
@@ -201,8 +194,9 @@
 
 			<!-- ── Requirements for one year ───────── -->
 			<dialog id="req-dialog" aria-labelledby="req-title">
-				<div class="dialog-head"><h2 id="req-title">Requirements for a year</h2><button type="button" data-close>Cancel</button></div>
+				<div class="dialog-head"><h2 id="req-title">Adjust annual requirements</h2><button type="button" data-close>Cancel</button></div>
 				<div class="dialog-body">
+					<p class="muted">Most years need 30 credits, 12 of them verifiable, from at least 2 categories, plus an hour of verifiable ethics. If APEGS approved something different for a year (a variation for leave or illness, say), set it here. Your first year is worked out from the date you joined, so it doesn't need this.</p>
 					<div><label for="req-year">Which year</label><select id="req-year"></select></div>
 					<p class="muted" id="req-standard"></p>
 					<p>What APEGS needs from you that year:</p>
@@ -225,7 +219,7 @@
 					<section class="part">
 					<h3 style="margin-top: 0">What APEGS asks for</h3>
 					<p>Each calendar year, members need at least 30 credits, with at least 12 from verifiable categories, in at least 2 of the 5 categories, plus at least an hour of verifiable ethics training. You report it online in APEGS Central by January 31 of the next year, and keep your records for at least three years.</p>
-					<p>Your first year is prorated by the months you were a member: joining on or before the 15th counts that month. Set the date you joined in Settings and the tracker works it out. For an approved variation, set that year's requirements in Settings.</p>
+					<p>Your first year is prorated by the months you were a member: joining on or before the 15th counts that month. Set the date you joined in Settings and the tracker works it out. For an approved variation, pick the year and tap <b>Adjust annual requirements</b> under the progress bars, in Log or Reporting.</p>
 					<p>This follows APEGS's CPD Program document from January 2026. It isn't made by or connected to APEGS; check their current document if anything changes.</p>
 					</section>
 					<section class="part">
