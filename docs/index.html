@@ -131,6 +131,7 @@
 				</div>
 				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+				<button type="button" id="open-user"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>User</span></button>
 			</div>
 
 			<div class="drop" id="drop" hidden><div>Drop your APEGS tracker or a CSV to import it</div></div>
@@ -174,18 +175,6 @@
 					</div>
 					</section>
 					<section class="part">
-					<h3>Your details</h3>
-					<p class="muted">For the printed report, and to work out your first year.</p>
-					<div><label for="set-name">Name</label><input id="set-name" type="text" autocomplete="name"></div>
-					<div class="two">
-						<div><label for="set-number">Member number</label><input id="set-number" type="text" autocomplete="off"></div>
-						<div><label for="set-designation">Designation <span class="muted" style="font-weight: 400">(optional)</span></label><input id="set-designation" type="text" autocomplete="off" placeholder="P.Geo., P.Eng., GIT…"></div>
-					</div>
-					<div><label for="set-joined">Joined APEGS</label><input id="set-joined" type="date" style="max-width: 22rem"></div>
-					<div class="row"><button type="button" class="main" id="save-details">Save</button><button type="button" id="edit-details">Edit</button></div>
-					<p class="muted" id="details-status" role="status"></p>
-					</section>
-					<section class="part">
 					<h3>Import</h3>
 					<p class="muted">Bring in APEGS's Annual Activity Tracker (.xlsx), one or several, or a CSV. You can also drop files anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how.</p>
 					<div class="row"><button type="button" id="import-pick">Choose files</button></div>
@@ -195,6 +184,24 @@
 					<h3>Backup</h3>
 					<p class="muted"><b>Download backup</b> saves everything: activities, claims, CPD plans, your details and any special requirements. Import it on another computer to bring that one up to date. <b>Download CSV</b> is your activities as a spreadsheet.</p>
 					<div class="row"><button type="button" class="main" id="export-all">Download backup</button><button type="button" id="export">Download CSV</button></div>
+					</section>
+				</div>
+			</dialog>
+
+			<!-- ── User: your details ──────────────── -->
+			<dialog id="user" aria-labelledby="user-title">
+				<div class="dialog-head"><h2 id="user-title">User</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<p class="muted">Your details, for the printed report. The date you joined sets your first year's requirement: APEGS prorates it by the months you were a member that year.</p>
+					<div><label for="set-name">Name</label><input id="set-name" type="text" autocomplete="name"></div>
+					<div class="two">
+						<div><label for="set-number">Member number</label><input id="set-number" type="text" autocomplete="off"></div>
+						<div><label for="set-designation">Designation <span class="muted" style="font-weight: 400">(optional)</span></label><input id="set-designation" type="text" autocomplete="off" placeholder="P.Geo., P.Eng., GIT…"></div>
+					</div>
+					<div><label for="set-joined">Joined APEGS</label><input id="set-joined" type="date" style="max-width: 22rem"></div>
+					<div class="row"><button type="button" class="main" id="save-details">Save</button><button type="button" id="edit-details">Edit</button></div>
+					<p class="muted" id="details-status" role="status"></p>
 					</section>
 				</div>
 			</dialog>
@@ -245,7 +252,7 @@
 					<section class="part">
 					<h3 style="margin-top: 0">What APEGS asks for</h3>
 					<p>Each calendar year, members need at least 30 credits, with at least 12 from verifiable categories, in at least 2 of the 5 categories, plus at least an hour of verifiable ethics training. You report it online in APEGS Central by January 31 of the next year, and keep your records for at least three years.</p>
-					<p>Your first year is prorated by the months you were a member: joining on or before the 15th counts that month. Set the date you joined in Settings and the tracker works it out. For an approved variation, pick the year and tap <b>Adjust annual requirements</b> under the progress bars, in Log or Reporting.</p>
+					<p>Your first year is prorated by the months you were a member: joining on or before the 15th counts that month. Set the date you joined under <b>User</b> (at the bottom of the page) and the tracker works it out, for either program. For an approved variation, pick the year and tap <b>Adjust annual requirements</b> under the progress bars, in Log or Reporting.</p>
 					<p>This follows APEGS's CPD Program document from January 2026. It isn't made by or connected to APEGS; check their current document if anything changes.</p>
 					</section>
 					<section class="part">

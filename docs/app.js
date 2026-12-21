@@ -958,11 +958,15 @@
 	$('open-settings').addEventListener('click', () => {
 		showFile();
 		fillConnection();
-		fillDetails();
 		$('settings').showModal();
 	});
+	$('open-user').addEventListener('click', () => {
+		fillDetails();
+		$('details-status').textContent = '';
+		$('user').showModal();
+	});
 
-	// ── Settings: your details ───────────────────
+	// ── User: your details ───────────────────────
 
 	let editingDetails = false;
 	const DETAIL_IDS = ['set-name', 'set-number', 'set-designation', 'set-joined'];
@@ -1343,7 +1347,7 @@
 		const n = pending.entries.length - pending.changed, u = pending.changed;
 		pending = null;
 		keep();
-		showImport(`Imported ${[n ? (n === 1 ? '1 new activity' : n + ' new activities') : '', u ? `${u} updated` : ''].filter(Boolean).join(' and ')}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re syncing now. ' : '') + 'Check each year under Reporting, and set the date you joined APEGS in Settings if you haven\u2019t.');
+		showImport(`Imported ${[n ? (n === 1 ? '1 new activity' : n + ' new activities') : '', u ? `${u} updated` : ''].filter(Boolean).join(' and ')}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re syncing now. ' : '') + 'Check each year under Reporting, and set the date you joined APEGS under User if you haven\u2019t.');
 		renderAll();
 		sync();
 	});
@@ -1363,7 +1367,7 @@
 
 	function renderAll() {
 		$('print-sheet').replaceChildren();
-		if ($('settings').open) { if (!editingDetails) fillDetails(); }
+		if ($('user').open && !editingDetails) fillDetails();
 		renderYearSelect();
 		if (view() === 'log') renderLogSummary();
 		if (view() === 'history') renderHistory();
