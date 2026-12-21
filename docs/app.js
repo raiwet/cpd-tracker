@@ -779,17 +779,28 @@
 		// Credits banked before the tracker: only for years with nothing else logged
 		const have = new Set(Object.values(D.entries).map(R.yearOf).concat([...got.years]));
 		for (const o of got.opening) if (!have.has(o.year)) got.entries.push({ date: `${o.year}-12-31`, title: `Credits earned in ${o.year}, still banked going into ${o.into}`, org: 'From the APEGS tracker', cat: o.cat, kind: `carried-${o.into}`, hours: '', credits: o.credits, ethics: false, verif: '', notes: 'Carried over from the APEGS tracker\u2019s banked credits. They only count toward ' + o.into + ' and after.' });
+		// Activities from this tracker's backup are matched by ID: the newer version wins.
+		// Anything else is new, unless the same activity (date, title, category, credits) is already here.
+		const fields = ['date', 'end', 'title', 'org', 'location', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'];
+		const differs = (a, b) => fields.some(k => String(a[k] ?? '') !== String(b[k] ?? ''));
+		const changed = [], incoming = [];
+		for (const e of got.entries) {
+			const old = e.id && D.entries[e.id];
+			if (!old) incoming.push(e);
+			else if ((e.updated || '') > (old.updated || '') && differs(old, Object.assign({}, e, { credits: R.credits(e) }))) changed.push(e);
+		}
 		const existing = new Set(Object.values(D.entries).map(key)), seen = new Set();
-		const fresh = got.entries.filter(e => { const k = key(e); if (existing.has(k) || seen.has(k)) return false; seen.add(k); return true; });
-		const dupes = got.entries.length - fresh.length, claimYears = Object.keys(got.claims).filter(y => !D.claims[y]);
-		if (!fresh.length && !claimYears.length) return showImport(got.bad.length ? got.bad.join(' ') : dupes ? 'Everything in that file is already here.' : 'Nothing to import was found in that file.');
-		pending = { entries: fresh, claims: Object.fromEntries(claimYears.map(y => [y, got.claims[y]])), settings: got.settings };
+		const fresh = incoming.filter(e => { const k = key(e); if (existing.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+		const dupes = got.entries.length - fresh.length - changed.length, claimYears = Object.keys(got.claims).filter(y => !D.claims[y]);
+		if (!fresh.length && !changed.length && !claimYears.length) return showImport(got.bad.length ? got.bad.join(' ') : dupes ? 'Everything in that file is already here.' : 'Nothing to import was found in that file.');
+		pending = { entries: fresh.concat(changed), changed: changed.length, claims: Object.fromEntries(claimYears.map(y => [y, got.claims[y]])), settings: got.settings };
 		const ys = fresh.map(R.yearOf).sort();
 		const parts = [];
 		if (fresh.length) parts.push(`${fresh.length === 1 ? '1 activity' : fresh.length + ' activities'} (${plural(R.round(fresh.reduce((n, e) => n + R.credits(e), 0)), 'credit', 'credits')})${ys.length ? `, from ${ys[0]}${ys[ys.length - 1] !== ys[0] ? ' to ' + ys[ys.length - 1] : ''}` : ''}`);
+		if (changed.length) parts.push(`newer versions of ${changed.length === 1 ? '1 activity' : changed.length + ' activities'} you have here, which will replace them`);
 		if (claimYears.length) parts.push(`what you claimed online for ${claimYears.join(', ')}`);
 		const more = [];
-		if (dupes) more.push(`${dupes} already here, so ${dupes === 1 ? 'it\u2019s' : 'they\u2019re'} skipped.`);
+		if (dupes) more.push(`${dupes} already here${got.entries.some(e => e.id) ? ' (the same or older)' : ''}, so ${dupes === 1 ? 'it\u2019s' : 'they\u2019re'} skipped.`);
 		if (got.undated) more.push(`${got.undated} had no date I could read, so ${got.undated === 1 ? 'it\u2019s' : 'they\u2019re'} dated December 31 of their year, with a note.`);
 		if (got.settings.name && !D.settings.name) more.push(`Your name and member number will fill in Settings.`);
 		more.push(...got.bad);
@@ -801,7 +812,7 @@
 		const rows = csv(text);
 		if (!rows.length) return [];
 		const head = rows[0].map(h => h.trim().toLowerCase()), at = n => n.map(x => head.indexOf(x)).find(i => i >= 0) ?? -1;
-		const ix = { date: at(['date', 'start date', 'start']), end: at(['end date', 'end']), title: at(['activity', 'completed activity', 'description', 'title']), org: at(['organizer', 'organiser', 'provider']), location: at(['location', 'place', 'city']), cat: at(['category']), kind: at(['kind']), hours: at(['hours', 'number of hours']), credits: at(['credits', 'number of credits earned']), ethics: at(['ethics']), verif: at(['verification', 'proof']), notes: at(['notes']) };
+		const ix = { id: at(['entry id']), updated: at(['updated']), logged: at(['logged']), lat: at(['latitude']), lng: at(['longitude']), date: at(['date', 'start date', 'start']), end: at(['end date', 'end']), title: at(['activity', 'completed activity', 'description', 'title']), org: at(['organizer', 'organiser', 'provider']), location: at(['location', 'place', 'city']), cat: at(['category']), kind: at(['kind']), hours: at(['hours', 'number of hours']), credits: at(['credits', 'number of credits earned']), ethics: at(['ethics']), verif: at(['verification', 'proof']), notes: at(['notes']) };
 		if (ix.date < 0 || ix.title < 0 || ix.cat < 0) throw new Error('The first row needs column names, with at least Date, Activity and Category. The Guide shows how.');
 		const out = [];
 		for (const r of rows.slice(1)) {
@@ -811,7 +822,14 @@
 			const kind = cat === 'technical' ? (S.kindFrom(g('kind')) || '') : '';
 			const hours = R.num(g('hours')), credits = R.num(g('credits'));
 			if (!(hours > 0) && !(credits > 0) && !(kind && !R.kind(kind).perHour)) continue;
-			out.push({ date, end: S.toDate(g('end')) || '', title: g('title'), org: g('org'), location: g('location'), cat, kind, hours: cat === 'technical' && kind && !R.kind(kind).perHour ? (hours || '') : (hours || credits), credits: credits || hours, ethics: /^(yes|y|true|1|x)$/i.test(g('ethics')), verif: g('verif'), notes: g('notes') });
+			// From this tracker's own backup: its ID and when it was last changed, so it merges instead of doubling up
+			const own = {};
+			if (g('id')) own.id = g('id');
+			if (g('updated')) own.updated = g('updated');
+			if (g('logged')) own.logged = g('logged');
+			const la = R.num(g('lat')), lo = R.num(g('lng'));
+			if (g('location') && la !== '' && lo !== '' && Math.abs(la) <= 90 && Math.abs(lo) <= 180) Object.assign(own, { lat: la, lng: lo });
+			out.push({ ...own, date, end: S.toDate(g('end')) || '', title: g('title'), org: g('org'), location: g('location'), cat, kind, hours: cat === 'technical' && kind && !R.kind(kind).perHour ? (hours || '') : (hours || credits), credits: credits || hours, ethics: /^(yes|y|true|1|x)$/i.test(g('ethics')), verif: g('verif'), notes: g('notes') });
 		}
 		return out;
 	}
@@ -853,10 +871,10 @@
 		for (const y of claimYears) D.claims[y] = pending.claims[y];
 		if (claimYears.length) queue({ type: 'claims' }, true);
 		if (pending.settings.name && !D.settings.name) { D.settings = Object.assign({}, pending.settings, D.settings, { name: pending.settings.name, number: D.settings.number || pending.settings.number || '' }); queue({ type: 'settings' }, true); }
-		const n = pending.entries.length;
+		const n = pending.entries.length - pending.changed, u = pending.changed;
 		pending = null;
 		keep();
-		showImport(`Imported ${n === 1 ? '1 activity' : n + ' activities'}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re syncing now. ' : '') + 'Check each year under Years, and set the date you joined APEGS in Settings if you haven\u2019t.');
+		showImport(`Imported ${[n ? (n === 1 ? '1 new activity' : n + ' new activities') : '', u ? `${u} updated` : ''].filter(Boolean).join(' and ')}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re syncing now. ' : '') + 'Check each year under Years, and set the date you joined APEGS in Settings if you haven\u2019t.');
 		renderAll();
 		sync();
 	});
