@@ -632,7 +632,7 @@
 		const tr = el('tr', {},
 			el('td', {}, e.title, k ? el('div', { className: 'small muted', textContent: k.name }) : null),
 			el('td', { textContent: e.org || '' }),
-			el('td', { className: 'date' }, e.date, e.end && e.end !== e.date ? el('div', { className: 'small muted', textContent: `to ${e.end}` }) : null),
+			el('td', { className: 'date' }, ...(e.end && e.end !== e.date ? [e.date, ' ', el('span', { className: 'to', textContent: 'to' }), el('br'), e.end] : [e.date])),
 			el('td', { className: 'num', textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }),
 			el('td', { className: 'num credits', textContent: fmt(R.credits(e)) }),
 			c.verifiable ? el('td', { className: 'eth', textContent: e.ethics ? '\u2713' : '' }) : null,

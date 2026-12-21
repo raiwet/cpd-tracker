@@ -397,3 +397,4 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 /* The activity you just changed, shown briefly */
 @keyframes flash { from { background: color-mix(in srgb, var(--brand) 22%, transparent); } to { background: transparent; } }
 .flash, .flash > td { animation: flash 2.2s ease-out; }
+.sheet-table .date .to { color: var(--text-muted); }  /* both dates the same size; only "to" softer */
