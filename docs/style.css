@@ -229,13 +229,13 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 	#print-sheet .p-details th, #print-sheet .p-details td { border: 0; padding: 1.5pt 8pt 1.5pt 0; }
 	#print-sheet .p-details td:first-child { width: 8.5em; color: #555; white-space: nowrap; }
 	#print-sheet .p-acts { table-layout: fixed; }
-	#print-sheet .p-acts .p-date { width: 12.5%; }
-	#print-sheet .p-acts .p-act { width: 28%; }
-	#print-sheet .p-acts .p-org { width: 17%; }
-	#print-sheet .p-acts .p-cat { width: 15%; }
+	#print-sheet .p-acts .p-date { width: 13%; }
+	#print-sheet .p-acts .p-act { width: 33%; }
+	#print-sheet .p-acts .p-org { width: 20%; }
+	#print-sheet .p-acts .p-cat { width: 18%; }
 	#print-sheet .p-acts .p-hrs { width: 7%; }
 	#print-sheet .p-acts .p-cr { width: 8%; }
-	#print-sheet .p-acts .p-evid { width: 12.5%; }
+	#print-sheet .p-details td { white-space: pre-line; }
 	#print-sheet .p-acts td { overflow-wrap: anywhere; }
 	#print-sheet .p-acts .p-note { margin: 1pt 0 0; font-size: 8.5pt; }
 	#print-sheet .p-num, #print-sheet .p-acts th:nth-child(5), #print-sheet .p-acts th:nth-child(6) { text-align: right; }
@@ -295,19 +295,25 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .tsec h3 span { font-size: 0.9rem; font-weight: 400; }
 .tsec-note:empty { display: none; }
 .sheet-table { width: 100%; min-width: 860px; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.sheet-table th, .sheet-table td { padding: 2px 3px; border-bottom: 1px solid var(--pill-bg); text-align: left; vertical-align: middle; }
+.sheet-table th, .sheet-table td { padding: 2px 3px; border-bottom: 1px solid var(--pill-bg); text-align: left; vertical-align: top; font-size: 0.875rem; }
+.sheet-table td.num, .sheet-table td.eth, .sheet-table td.tools, .sheet-table td.muted { padding-top: 0.45rem; }
+.sheet-table td.tools { padding-top: 0; }
+.sheet-table td.eth { padding-top: 0.5rem; }
 .sheet-table thead th { padding: 0.35rem 0.5rem; font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
 .sheet-table .c-act { width: 30%; }
 .sheet-table .c-org { width: 18%; }
-.sheet-table .c-date { width: 9.6rem; }
+.sheet-table .c-date { width: 8.6rem; }
 .sheet-table .c-hours { width: 5.2rem; }
 .sheet-table .c-credits { width: 4.6rem; }
 .sheet-table .c-evid { width: 22%; }
 .sheet-table .c-eth { width: 3.6rem; }
 .sheet-table .c-tools { width: 5.6rem; }
-.tool .sheet-table input[type="text"], .tool .sheet-table input[type="date"] { box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 0.5rem; border: 1.5px solid transparent; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 0.95rem; }
-.tool .sheet-table input:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--bg)); }
-.tool .sheet-table input:focus { border-color: var(--brand); background: var(--box-bg); outline: none; }
+.tool .sheet-table input[type="text"], .tool .sheet-table input[type="date"], .tool .sheet-table textarea { box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 0.45rem; border: 1.5px solid transparent; border-radius: 9px; background: none; font: inherit; font-size: 0.875rem; line-height: 1.35; }
+.tool .sheet-table input[type="text"], .tool .sheet-table textarea { color: var(--text); }  /* not the date: its own text stays hidden under the yyyy-mm-dd */
+.tool .sheet-table textarea { display: block; padding-top: 0.42rem; padding-bottom: 0.42rem; resize: none; overflow: hidden; overflow-wrap: anywhere; }
+.sheet-table .iso-face { padding-left: calc(0.45rem + 1.5px); font-size: 0.875rem !important; }
+.tool .sheet-table input:hover, .tool .sheet-table textarea:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--bg)); }
+.tool .sheet-table input:focus, .tool .sheet-table textarea:focus { border-color: var(--brand); background: var(--box-bg); outline: none; }
 .tool .sheet-table input.num { text-align: right; }
 .sheet-table .iso-date { display: block; }
 .sheet-table td.num, .sheet-table th.num { padding-right: 0.6rem; text-align: right; }
@@ -328,12 +334,16 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .year-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 1.8rem; margin-top: 1.4rem; }
 .year-grid .card, .year-grid .year-head { margin-top: 0 !important; }
 .yg-main > * + *, .yg-side > * + * { margin-top: 1rem; }
-.plan-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.plan-fields > div > * + * { margin-top: 1rem; }
+.plan > div > label { margin-bottom: 0.35rem; }
+.plan-side > * + * { margin-top: 1.6rem; }
+.print-side > * + * { margin-top: 0.6rem; }
+.print-side h3 { margin: 0; font-size: 1.15rem; }
+.print-row:empty { display: none; }
+#print { display: inline-flex; align-items: center; gap: 0.5rem; }
+#print svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 960px) {
 	.year-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); column-gap: 3rem; }
-	.yg-full { grid-column: 1 / -1; }
-	.plan-fields { grid-template-columns: 1fr 1fr; column-gap: 2rem; }
+	.plan-side { position: sticky; top: 1.5rem; padding-top: 2.4rem; }  /* beside the plan, level with its first box */
 }
 
 /* One year's requirements */
@@ -343,3 +353,8 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .req-preview { font-weight: 600; }
 .req-list li span { line-height: 1.4; }
 #req-year { width: auto; min-width: 9rem; }
+
+/* On a wide screen the table gets more room than the rest of the page */
+@media (min-width: 1100px) {
+	#table-box { width: min(1260px, calc(100vw - 80px)); margin-left: calc((100% - min(1260px, 100vw - 80px)) / 2); }
+}
