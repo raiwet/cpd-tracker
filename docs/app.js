@@ -49,6 +49,7 @@
 	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
 	const reach = (url, options) => fetch(url, options).catch(() => { throw new Error(navigator.onLine ? 'unreachable' : 'offline'); });
 	async function sync() {
+		if (fileMode()) return saveFile();
 		if (!connected()) return showSync();
 		if (syncing) { again = true; return; }
 		syncing = true;
@@ -97,6 +98,20 @@
 	function showSync() {
 		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
 		let text;
+		$('file-allow').hidden = !(fileMode() && fileState === 'allow');
+		if (fileMode()) {
+			const name = fileHandle ? fileHandle.name : '';
+			text = !X.can() ? 'Saving to a file needs Chrome or Edge on a computer. Saved on this device only.'
+				: !fileHandle ? 'Saved on this device only. Pick the Excel file to save to in Settings.'
+				: fileState === 'allow' ? `To keep saving to ${name}, tap Allow.`
+				: fileState === 'saving' ? 'Saving…'
+				: fileState === 'failed' ? `Couldn\u2019t save to ${name}. If it\u2019s open in Excel, close it; it\u2019ll try again.`
+				: `Saved to ${name}.`;
+			$('sync').textContent = text;
+			showFile();
+			showNudge();
+			return;
+		}
 		if (!connected()) text = 'Saved on this device only. Turn on sync in Settings.';
 		else if (syncing) text = 'Syncing…';
 		else if (problem === 'key') text = 'Not syncing: the key is wrong. Check it in Settings.';
@@ -107,6 +122,109 @@
 		else text = waiting ? `${changes} waiting to sync.` : 'Synced.';
 		$('sync').textContent = text;
 		showNudge();
+	}
+
+	// ── Saving to an Excel file on this computer ─
+	// The file is written after every change and read back (and merged) when the tracker opens.
+	// The browser asks once per visit before a page may change a file, so you may need to tap Allow.
+
+	let fileHandle = null, fileState = '', fileSaving = false, fileAgain = false;
+	D.store = D.store || 'sheet';
+	const fileMode = () => D.store === 'file';
+	async function permitted(ask) {
+		if (!fileHandle) return false;
+		const how = { mode: 'readwrite' };
+		try {
+			if (await fileHandle.queryPermission(how) === 'granted') return true;
+			return ask && await fileHandle.requestPermission(how) === 'granted';
+		} catch (e) { return false; }
+	}
+	async function saveFile() {
+		if (!fileHandle) return showSync();
+		if (fileSaving) { fileAgain = true; return; }
+		if (!(await permitted(false))) { fileState = 'allow'; return showSync(); }
+		fileSaving = true;
+		fileState = 'saving';
+		showSync();
+		try {
+			const w = await fileHandle.createWritable();
+			await w.write(X.fromData(D));
+			await w.close();
+			D.queue = [];
+			keep();
+			fileState = 'saved';
+		} catch (err) {
+			fileState = 'failed';
+			setTimeout(() => { if (fileMode() && fileState === 'failed') saveFile(); }, 30000);  // try again, in case it was open in Excel
+		} finally {
+			fileSaving = false;
+			showSync();
+			if (fileAgain) { fileAgain = false; saveFile(); }
+		}
+	}
+	// What's in the file, merged in: the newer of each thing wins. 'other' if it's not a CPD Tracker file.
+	async function readFile() {
+		const f = await fileHandle.getFile();
+		if (!f.size) return '';
+		let b = null;
+		try { b = X.toBackup(await S.readXlsx(await f.arrayBuffer())); } catch (e) {}
+		if (!b) return 'other';
+		const m = planMerge(b), text = mergeText(m);
+		if (text) { applyMerge(m); keep(); renderAll(); say(`Brought in from ${f.name}: ${text}.`); }
+		return text;
+	}
+	async function startFile() {
+		if (!X.can()) return showSync();
+		try { fileHandle = await X.recall(); } catch (e) { fileHandle = null; }
+		if (!fileHandle) return showSync();
+		if (await permitted(false)) { await readFile().catch(() => {}); saveFile(); } else { fileState = 'allow'; showSync(); }
+	}
+	$('file-allow').addEventListener('click', async () => {
+		if (!(await permitted(true))) return;
+		await readFile().catch(() => {});
+		saveFile();
+	});
+	async function useFile(handle, existing) {
+		fileHandle = handle;
+		if (!(await permitted(true))) { fileState = 'allow'; showFile('The browser didn\u2019t allow changing that file.'); return showSync(); }
+		if (existing) {
+			let got;
+			try { got = await readFile(); } catch (e) { got = 'other'; }
+			if (got === 'other') { fileHandle = null; showFile('That isn\u2019t a file this tracker saved. Pick one it made, or make a new one.'); return showSync(); }
+		}
+		await X.remember(handle);
+		D.store = 'file';
+		keep();
+		await saveFile();
+		showFile(`Saving to ${handle.name}.`);
+	}
+	const xlsxType = [{ description: 'Excel workbook', accept: { [X.TYPE]: ['.xlsx'] } }];
+	$('file-new').addEventListener('click', async () => {
+		let h;
+		try { h = await showSaveFilePicker({ suggestedName: 'cpd-tracker.xlsx', types: xlsxType }); } catch (e) { return; }  // cancelled
+		useFile(h, false);
+	});
+	$('file-open').addEventListener('click', async () => {
+		let h;
+		try { [h] = await showOpenFilePicker({ types: xlsxType }); } catch (e) { return; }
+		useFile(h, true);
+	});
+	document.querySelectorAll('[name=store]').forEach(r => r.addEventListener('change', () => {
+		D.store = r.value;
+		keep();
+		showFile();
+		if (fileMode()) startFile(); else { fileState = ''; sync(); }
+		showSync();
+	}));
+	function showFile(message) {
+		document.querySelectorAll('[name=store]').forEach(r => { r.checked = r.value === D.store; });
+		$('file-box').hidden = !fileMode();
+		$('sheet-box').hidden = fileMode();
+		const ok = fileMode() && fileHandle && fileState === 'saved';
+		$('file-state').className = 'sheet-state' + (ok ? ' on' : '');
+		$('file-state-text').textContent = !X.can() ? 'Needs Chrome or Edge on a computer' : fileHandle ? (ok ? `Saving to ${fileHandle.name}` : fileHandle.name) : 'No file chosen';
+		$('file-new').disabled = $('file-open').disabled = !X.can();
+		if (message !== undefined) $('file-status').textContent = message;
 	}
 
 	// ── Working out each year ────────────────────
@@ -571,7 +689,7 @@
 	// Closing it hides it until the page is opened again
 	let nudgeClosed = false;
 	function showNudge() {
-		$('nudge').hidden = connected() || nudgeClosed;
+		$('nudge').hidden = connected() || fileMode() || nudgeClosed;
 	}
 	$('nudge-close').addEventListener('click', () => {
 		nudgeClosed = true;
@@ -622,6 +740,7 @@
 	});
 	$('open-guide').addEventListener('click', () => $('guide').showModal());
 	$('open-settings').addEventListener('click', () => {
+		showFile();
 		fillConnection();
 		fillDetails();
 		renderReqs();
@@ -841,6 +960,16 @@
 		files = [...files].filter(Boolean);
 		if (!files.length) return;
 		showImport('Reading…');
+		// This tracker's own Excel file (from Save to: Excel file): merged like a full backup
+		for (const f of files.filter(f => /\.xlsx$/i.test(f.name))) {
+			let b = null;
+			try { b = X.toBackup(await S.readXlsx(await f.arrayBuffer())); } catch (e) {}
+			if (!b) continue;
+			const m = planMerge(b), text = mergeText(m);
+			if (!text) return showImport(`Everything in ${f.name} is already here, or older than what\u2019s here.`);
+			pending = { merge: m };
+			return showImport(`From ${f.name}: ${text}.`, 'Where something was changed in both places, the newer version is kept.', true);
+		}
 		// A full backup from this tracker: merged on its own
 		const full = files.find(f => /\.json$/i.test(f.name));
 		if (full) {
@@ -1002,11 +1131,11 @@
 		if (view() === 'history') renderHistory();
 		if (view() === 'years') renderYears();
 	}
-	$('date').max = $('end').max = '';  // future dates are fine for planned courses; the year view counts by date
+	$('date').max = $('end').max = '9999-12-31';  // future dates are fine for planned courses; the year view counts by date
 	clearForm();
 	renderAll();
 	showSync();
-	sync();
+	if (fileMode()) startFile(); else sync();
 	addEventListener('online', sync);
 	document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - D.lastSync > 60000) sync(); });
 })();

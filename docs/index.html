@@ -35,6 +35,7 @@
 			</div>
 			<div class="bar">
 				<p class="sync muted" id="sync" role="status"></p>
+				<button type="button" id="file-allow" hidden>Allow</button>
 			</div>
 
 			<!-- ── Log an activity ─────────────────── -->
@@ -131,7 +132,19 @@
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<section class="part">
-					<h3 style="margin-top: 0">Sync</h3>
+					<h3 style="margin-top: 0">Saving</h3>
+					<p class="muted">Everything saves on this device as you go. Choose where else it goes.</p>
+					<div class="choices" id="store" role="radiogroup" aria-label="Save to">
+						<label><input type="radio" name="store" value="sheet"><span>Google Sheet</span></label>
+						<label><input type="radio" name="store" value="file"><span>Excel file on this computer</span></label>
+					</div>
+					<div id="file-box" hidden>
+						<p class="sheet-state" id="file-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="file-state-text"></span></p>
+						<p class="muted">The file is saved after every change, with the same tabs as the Google Sheet, and read back when you open the tracker. Keep it anywhere on this computer or a network drive.</p>
+						<div class="row"><button type="button" class="main" id="file-new">Make a new file</button><button type="button" id="file-open">Use an existing one</button></div>
+						<p class="muted" id="file-status" role="status"></p>
+					</div>
+					<div id="sheet-box">
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
 					<p class="muted">Keeps your log on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
 					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -139,6 +152,7 @@
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
+					</div>
 					</section>
 					<section class="part">
 					<h3>Your details</h3>
@@ -233,6 +247,16 @@
 					<p><b>A CSV</b>: the first row needs column names, in any order: <b>Date</b>, <b>Activity</b> and <b>Category</b>, plus <b>Hours</b> or <b>Credits</b>. Organizer, End date, Ethics (Yes), Verification and Notes are optional. Dates are year-month-day, like 2025-03-14. A backup downloaded from Settings imports straight back.</p>
 					</section>
 					<section class="part">
+					<h3>Saving to an Excel file instead</h3>
+					<p>If a computer can't reach Google (a work network that blocks it), it can save to an Excel file on that computer instead. In Settings, under Saving, choose <b>Excel file on this computer</b>, then <b>Make a new file</b> (or <b>Use an existing one</b> the tracker made before).</p>
+					<ul>
+						<li>The file is updated after every change, with the same tabs as the Google Sheet, and read back each time you open the tracker.</li>
+						<li>It needs Chrome or Edge on a computer. Each visit the browser asks once before the page may change the file: tap <b>Allow</b> beside the saving line.</li>
+						<li>Excel locks a file while it's open, so close it there for the tracker to save. It tries again on its own.</li>
+						<li>Don't type into the file in Excel: the tracker rewrites it, and your typing would be lost. Make changes in the tracker.</li>
+						<li>To bring it home, import the file there (Settings, Import). You'll see what it would change first.</li>
+					</ul>
+					<p>This choice is for this computer only. Your other devices keep saving to the Google Sheet.</p>
 					<h3>Between two computers without sync</h3>
 					<p>If one computer can't reach your Google Sheet (a work network that blocks it), carry a backup across instead. Everything still saves on that computer as you go.</p>
 					<ol>
@@ -271,6 +295,7 @@
 		<script src="/assets/tools/2026-12/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
 		<script src="rules.js"></script>
 		<script src="sheet.js"></script>
+		<script src="workbook.js"></script>  <!-- saving to an Excel file on this computer -->
 
 		<script src="app.js"></script>
 	</body>
