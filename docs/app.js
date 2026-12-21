@@ -712,13 +712,14 @@
 		const totalsRow = el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), ...years.map(() => el('td')), el('td', { id: 'claim-sum' }));
 		// The ethics hour: reported in APEGS Central as done, whether or not the activity is logged here
 		const ticked = !!(claim[y] && claim[y].ethics), logged = L.ethicsHours >= 1 && !ticked;
-		let ethCell;
+		// Its own line under the table, not in the banked columns: the ethics hour is needed every year and can't be banked
+		let ethLine;
 		if (editingClaim) {
 			const box = el('input', { type: 'checkbox', className: 'box-check', id: 'claim-ethics', checked: ticked });
 			box.addEventListener('change', () => { claimDraft[y] = claimDraft[y] || {}; if (box.checked) claimDraft[y].ethics = 1; else delete claimDraft[y].ethics; });
-			ethCell = el('td', { colSpan: years.length + 1, className: 'eth-claim' }, el('label', { className: 'check' }, box, 'Reported as done'));
-		} else ethCell = el('td', { colSpan: years.length + 1, className: 'eth-claim' + (ticked || L.ethicsHours >= 1 ? '' : ' muted'), textContent: ticked ? '\u2713 Reported as done' : logged ? '\u2713 Logged here' : 'Not yet' });
-		body.unshift(el('tr', {}, el('th', { scope: 'row', textContent: 'Ethics training' }), ethCell));
+			ethLine = el('div', { className: 'eth-line' }, el('span', { className: 'eth-name', textContent: `Ethics hour for ${y}` }), el('label', { className: 'check' }, box, 'Reported as done'));
+		} else ethLine = el('div', { className: 'eth-line' }, el('span', { className: 'eth-name', textContent: `Ethics hour for ${y}` }), el('span', { className: ticked || logged ? 'eth-ok' : 'muted', textContent: ticked ? '\u2713 Reported as done' : logged ? '\u2713 Done (logged here)' : 'Not done yet' }));
+		ethLine.append(el('span', { className: 'small muted eth-why', textContent: 'Needed every year; it can\u2019t be banked.' }));
 		const t = R.claimTotals(claim);
 		const note = editingClaim ? 'Fill in what you reported in APEGS Central, for each category and the year the credits are from. Any amount works, even if the activities aren\u2019t logged here.' : L.recorded ? 'This is what you recorded as reported online.' : 'Suggested: what to report online, using your oldest banked credits first so the fewest expire. Mark it as reported once you\u2019ve entered it in APEGS Central, or change it first.';
 		const buttons = editingClaim
@@ -731,7 +732,8 @@
 		const block = el('section', { className: 'card' }, el('h3', { textContent: 'What to report online' }),
 			el('p', { className: 'small muted', textContent: note }),
 			el('div', { className: 'table-wrap' }, el('table', { className: 'grid claim' }, el('thead', {}, head), el('tbody', {}, ...body, totalsRow))),
-			el('p', { className: 'small muted', textContent: `* verifiable. Claimed: ${fmt(t.total)} credits, ${fmt(t.verifiable)} verifiable, in ${t.categories} ${t.categories === 1 ? 'category' : 'categories'}.`, id: 'claim-line' }),
+			ethLine,
+			el('p', { className: 'small muted', textContent: `* verifiable. Claimed: ${plural(t.total, 'credit', 'credits')}, ${fmt(t.verifiable)} verifiable, in ${t.categories} ${t.categories === 1 ? 'category' : 'categories'}.`, id: 'claim-line' }),
 			L.over.length ? el('p', { className: 'small muted', textContent: `More than is logged here: ${L.over.map(o => `${fmt(o.by)} ${R.cat(o.cat).short.toLowerCase()} from ${o.year}`).join(', ')}. That\u2019s fine if it\u2019s what you reported; nothing is left banked from there.` }) : null,
 			el('div', { className: 'row' }, ...buttons.filter(Boolean)));
 		requestAnimationFrame(updateClaimTotals);
@@ -744,7 +746,7 @@
 			}
 			const tt = R.claimTotals(c), sum = $('claim-sum'), line = $('claim-line');
 			if (sum) sum.textContent = fmt(tt.total);
-			if (line) line.textContent = `* verifiable. Claimed: ${fmt(tt.total)} credits, ${fmt(tt.verifiable)} verifiable, in ${tt.categories} ${tt.categories === 1 ? 'category' : 'categories'}.`;
+			if (line) line.textContent = `* verifiable. Claimed: ${plural(tt.total, 'credit', 'credits')}, ${fmt(tt.verifiable)} verifiable, in ${tt.categories} ${tt.categories === 1 ? 'category' : 'categories'}.`;
 		}
 	}
 
