@@ -234,6 +234,3 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 	#print-sheet .p-sign span { flex: 1; padding-top: 3pt; border-top: 0.8pt solid #111; font-size: 9pt; }
 	#print-sheet .p-sign span:last-child { flex: 0 0 30%; }
 }
-
-/* Example text in a box, in italics */
-.tool .eg::placeholder { font-style: italic; }
