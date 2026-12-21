@@ -4,7 +4,7 @@
 const S = (function () {
 	const ACTIVITIES = 'Activities', CLAIMS = 'Claims', PLANS = 'Plans', SETTINGS = 'Settings', REQUIREMENTS = 'Requirements';
 	const COLUMNS = [
-		['Entry ID', '@'], ['Year', '0'], ['Date', 'yyyy-mm-dd'], ['End date', 'yyyy-mm-dd'], ['Activity', '@'], ['Organizer', '@'], ['Category', '@'], ['Verifiable', '@'],
+		['Entry ID', '@'], ['Year', '0'], ['Date', 'yyyy-mm-dd'], ['End date', 'yyyy-mm-dd'], ['Activity', '@'], ['Organizer', '@'], ['Location', '@'], ['Latitude', 'General'], ['Longitude', 'General'], ['Category', '@'], ['Verifiable', '@'],
 		['Kind', '@'], ['Hours', 'General'], ['Credits', 'General'], ['Ethics', '@'], ['Verification', '@'], ['Notes', '@'], ['Logged', '@'], ['Updated', '@'],
 	];
 	const CLAIM_COLUMNS = [['Reporting year', '0'], ['Credits from', '0'], ['Category', '@'], ['Credits', 'General']];
@@ -16,7 +16,7 @@ const S = (function () {
 	const row = e => {
 		const k = R.kind(e.kind), c = R.cat(e.cat);
 		const kindText = R.carriedFor(e) ? `Carried over, banked going into ${R.carriedFor(e)}` : e.cat === 'technical' && k ? k.name : '';
-		return [e.id, R.yearOf(e), e.date, e.end || '', e.title, e.org || '', c ? c.name : '', c && c.verifiable ? 'Yes' : 'No', kindText,
+		return [e.id, R.yearOf(e), e.date, e.end || '', e.title, e.org || '', e.location || '', e.lat === undefined ? '' : e.lat, e.lng === undefined ? '' : e.lng, c ? c.name : '', c && c.verifiable ? 'Yes' : 'No', kindText,
 			e.hours === '' || e.hours === undefined ? '' : e.hours, R.credits(e), e.ethics ? 'Yes' : '', e.verif || '', e.notes || '', e.logged || '', e.updated || ''];
 	};
 
@@ -31,13 +31,15 @@ const S = (function () {
 	}
 	const kindFrom = name => { const m = String(name).match(/banked going into (\d{4})/i); return m ? `carried-${m[1]}` : (R.KINDS.find(k => k.name === name) || {}).id || ''; };
 
+	// A latitude or longitude, or blank if it isn't one
+	const coord = (v, max) => { const n = R.num(v); return n === '' || Math.abs(n) > max ? '' : n; };
 	function entriesFrom(table) {
 		const out = {};
 		for (const o of objects(table)) {
 			const id = o['Entry ID'].trim(), date = o['Date'].slice(0, 10), cat = R.catFrom(o['Category']);
 			if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !cat) continue;
 			out[id] = {
-				id, date, end: /^\d{4}-\d{2}-\d{2}/.test(o['End date']) ? o['End date'].slice(0, 10) : '', title: o['Activity'], org: o['Organizer'], cat,
+				id, date, end: /^\d{4}-\d{2}-\d{2}/.test(o['End date']) ? o['End date'].slice(0, 10) : '', title: o['Activity'], org: o['Organizer'], location: (o['Location'] || '').trim(), lat: coord(o['Latitude'], 90), lng: coord(o['Longitude'], 180), cat,
 				kind: kindFrom(o['Kind']).startsWith('carried') || cat === 'technical' ? kindFrom(o['Kind']) : '', hours: R.num(o['Hours']), credits: R.num(o['Credits']),
 				ethics: /^(yes|y|true|1|x)$/i.test(o['Ethics'].trim()), verif: o['Verification'], notes: o['Notes'], logged: o['Logged'], updated: o['Updated'],
 			};

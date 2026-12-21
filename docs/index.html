@@ -8,7 +8,7 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; form-action 'none'; base-uri 'none'">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 		<title>CPD Tracker</title>
 		<meta name="description" content="Log APEGS continuing professional development, with banking, claims and a printable year.">
@@ -46,6 +46,15 @@
 				</div>
 				<div><label for="title">Activity</label><input id="title" type="text" maxlength="200" autocomplete="off" placeholder="APEGS Ethics Module 2, Conflict of Interest"></div>
 				<div><label for="org">Organizer or provider <span class="muted" style="font-weight: 400">(optional)</span></label><input id="org" type="text" maxlength="120" autocomplete="off"></div>
+				<div>
+					<label for="location">Location <span class="muted" style="font-weight: 400">(optional)</span></label>
+					<div class="place-row">
+						<input id="location" type="text" list="places" maxlength="120" autocomplete="off" placeholder="Regina, Saskatchewan, or Online">
+						<button type="button" id="locate" aria-label="Fill in where I am"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button>
+					</div>
+					<p class="small muted" id="locate-status" role="status"></p>
+					<datalist id="places"></datalist>
+				</div>
 				<div role="group" aria-labelledby="cat-label">
 					<span class="label" id="cat-label">Category</span>
 					<div class="choices cats" id="cats"></div>
@@ -199,6 +208,7 @@
 					<section class="part">
 					<h3>Logging</h3>
 					<p>APEGS wants the date, a clear description, the organizer, the hours and credits, and the category for each activity. A clear description says what it was: "Reading the Journal of Structural Geology", not "reading". Log it in the year it happened; split anything that runs past December 31.</p>
+					<p><b>Location</b> is optional: type a place, like Regina or Online, pick one you've used, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town on OpenStreetMap, only when you tap it. Pinned places get a map link, and History search finds them.</p>
 					<p>For verifiable activities, note the proof: what it is and where you keep it, or a link to it. You can find anything still missing proof in History.</p>
 					<p><b>Ethics</b>: tick it on structured ethics training, like APEGS's free ethics modules. Its hours count toward the year's ethics hour and as Formal Activity credits. The Professional Practice Exam doesn't count.</p>
 					</section>
@@ -242,7 +252,7 @@
 					</section>
 					<section class="part">
 					<h3>Privacy</h3>
-					<p>Your log goes only to your own Google Sheet, and is kept on this device so it works offline. Only someone with the key can read or change it through the script.</p>
+					<p>Your log goes only to your own Google Sheet, and is kept on this device so it works offline. Only someone with the key can read or change it through the script. Tapping the location pin sends your position to OpenStreetMap to look up the town's name.</p>
 					</section>
 				</div>
 			</dialog>

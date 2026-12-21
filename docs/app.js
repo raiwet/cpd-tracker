@@ -166,10 +166,64 @@
 	for (const id of ['kind', 'hours']) $(id).addEventListener('input', showForm);
 	$('notes').addEventListener('input', () => fit($('notes')));
 
+	// ── Location: type one, pick one you've used, or tap the pin to fill in where you are ──
+	let lat = '', lng = '', typedFrom = '';
+	$('location').addEventListener('focus', () => { typedFrom = $('location').value; });
+	$('location').addEventListener('input', () => {
+		if ($('location').value.trim() !== typedFrom.trim()) lat = lng = '';  // a different place than the pin found
+		$('locate-status').textContent = '';
+	});
+	$('locate').addEventListener('click', () => {
+		if (!navigator.geolocation) { $('locate-status').textContent = 'This browser can\u2019t find your location. Type a place instead.'; return; }
+		$('locate').disabled = true;
+		$('locate-status').textContent = 'Finding where you are…';
+		navigator.geolocation.getCurrentPosition(async pos => {
+			const la = Math.round(pos.coords.latitude * 1e4) / 1e4, lo = Math.round(pos.coords.longitude * 1e4) / 1e4;
+			let name = '';
+			try { name = await placeName(la, lo); } catch (e) {}
+			$('locate').disabled = false;
+			$('location').value = name || `${la}, ${lo}`;
+			typedFrom = $('location').value;
+			lat = la; lng = lo;
+			$('locate-status').textContent = name ? 'Filled in from where you are. You can change the wording.' : 'Couldn\u2019t look up the place name, so the coordinates are filled in. You can type a name over them.';
+		}, err => {
+			$('locate').disabled = false;
+			$('locate-status').textContent = err.code === 1 ? 'Location is off for this site. Allow it in your browser or phone settings, or type a place.' : 'Couldn\u2019t find where you are just now. Type a place instead.';
+		}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+	});
+	// A town or city name from OpenStreetMap; only asked when you tap the pin
+	async function placeName(la, lo) {
+		const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat=${la}&lon=${lo}`, { referrerPolicy: 'origin', headers: { 'Accept-Language': navigator.language || 'en' } });
+		if (!r.ok) return '';
+		const a = (await r.json()).address || {};
+		const town = a.city || a.town || a.village || a.hamlet || a.municipality || a.county || '';
+		const region = a.state || a.province || a.region || '';
+		return [town, region && region !== town ? region : (town ? '' : a.country)].filter(Boolean).join(', ') || a.country || '';
+	}
+	// Where an activity was, with a map link when it came from the pin
+	const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+	function placeLine(e) {
+		if (!e.location) return null;
+		const p = el('p', { className: 'small muted place', textContent: '\u{1F4CD} ' });
+		if (e.lat !== '' && e.lat !== undefined && e.lng !== '' && e.lng !== undefined) {
+			const href = apple ? `https://maps.apple.com/?ll=${e.lat},${e.lng}&q=${encodeURIComponent(e.location)}` : `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lng}`;
+			p.append(el('a', { href, target: '_blank', rel: 'noopener', textContent: e.location }));
+		} else p.append(e.location);
+		return p;
+	}
+	// Places you've used, newest first, as suggestions
+	function renderPlaces() {
+		const seen = [];
+		for (const e of Object.values(D.entries).sort((a, b) => b.date.localeCompare(a.date))) if (e.location && !seen.includes(e.location)) seen.push(e.location);
+		$('places').replaceChildren(...seen.slice(0, 20).map(p => el('option', { value: p })));
+	}
+
 	function clearForm(keepDate) {
 		editing = null;
 		if (!keepDate) $('date').value = today();
-		for (const id of ['end', 'title', 'org', 'hours', 'verif', 'notes']) $(id).value = '';
+		for (const id of ['end', 'title', 'org', 'location', 'hours', 'verif', 'notes']) $(id).value = '';
+		lat = lng = '';
+		$('locate-status').textContent = '';
 		$('kind').value = '';
 		$('ethics').checked = false;
 		document.querySelectorAll('[name=cat]').forEach(r => { r.checked = false; });
@@ -185,6 +239,7 @@
 		go('log');
 		editing = id;
 		$('date').value = e.date; $('end').value = e.end || ''; $('title').value = e.title; $('org').value = e.org || '';
+		$('location').value = e.location || ''; lat = e.lat ?? ''; lng = e.lng ?? ''; $('locate-status').textContent = '';
 		document.querySelectorAll('[name=cat]').forEach(r => { r.checked = r.value === e.cat; });
 		$('kind').value = e.kind || '';
 		$('hours').value = R.carriedFor(e) ? e.credits : e.hours === '' || e.hours === undefined ? (e.cat === 'technical' && !e.kind ? e.credits || '' : '') : e.hours;
@@ -211,14 +266,15 @@
 		if (!fixed && !carried && !(hours > 0)) { $('hours').focus(); return say('Fill in the hours. One hour is one credit.'); }
 		const old = editing && D.entries[editing], now = new Date().toISOString();
 		const e = {
-			id: editing || uuid(), date, end, title, org: $('org').value.trim(), cat, kind: cat === 'technical' ? (k ? k.id : '') : '',
+			id: editing || uuid(), date, end, title, org: $('org').value.trim(),
+			...(() => { const place = $('location').value.trim().replace(/\s+/g, ' '); return { location: place, lat: place ? lat : '', lng: place ? lng : '' }; })(), cat, kind: cat === 'technical' ? (k ? k.id : '') : '',
 			hours: hours > 0 ? hours : '', credits: '', ethics: R.cat(cat).verifiable && $('ethics').checked,
 			verif: $('verif').value.trim(), notes: $('notes').value.trim(), logged: old ? old.logged : now, updated: now,
 		};
 		if (cat === 'technical' && !k && old) e.credits = old.credits;  // imported, kind unknown: keep its credits
 		if (old && R.carriedFor(old)) { e.kind = old.kind; e.credits = hours > 0 ? hours : old.credits; e.hours = ''; }
 		e.credits = R.credits(e);
-		const same = (a, b) => ['date', 'end', 'title', 'org', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+		const same = (a, b) => ['date', 'end', 'title', 'org', 'location', 'lat', 'lng', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
 		if (old && same(old, e)) { clearForm(true); return; }  // nothing changed
 		D.entries[e.id] = e;
 		queue({ type: 'save', id: e.id });
@@ -271,7 +327,7 @@
 			if (c === 'ethics' && !e.ethics) return false;
 			if (c === 'noproof' && (!cc.verifiable || e.verif)) return false;
 			if (c && !['verifiable', 'ethics', 'noproof'].includes(c) && e.cat !== c) return false;
-			const hay = [e.title, e.org, e.verif, e.notes, cc.name].join(' ').toLowerCase();
+			const hay = [e.title, e.org, e.location || '', e.verif, e.notes, cc.name].join(' ').toLowerCase();
 			return words.every(w => hay.includes(w));
 		});
 	}
@@ -287,6 +343,7 @@
 				b),
 			el('b', { className: 'act-title', textContent: e.title }),
 			el('p', { className: 'small' }, [e.org, R.carriedFor(e) ? `Banked going into ${R.carriedFor(e)}` : k ? k.name : '', `${plural(R.credits(e), 'credit', 'credits')}${e.hours && !(k && !k.perHour) ? '' : (e.hours ? ` · ${e.hours} h` : '')}`].filter(Boolean).join(' · ')),
+			placeLine(e),
 			proof,
 			e.notes ? el('p', { className: 'small notes', textContent: e.notes }) : null);
 	}
@@ -473,7 +530,7 @@
 		}
 		out.push(el('h2', { textContent: 'Activities' }),
 			items.length ? el('table', { className: 'p-acts' }, el('thead', {}, tr(['Date', 'Activity', 'Organizer', 'Category', 'Hours', 'Credits', 'Proof'], true)), el('tbody', {},
-				...items.map(e => { const c = R.cat(e.cat), k = R.kind(e.kind); return el('tr', {}, el('td', { textContent: e.date + (e.end && e.end !== e.date ? ` to ${e.end}` : '') }), el('td', {}, e.title, e.ethics ? el('span', { className: 'p-eth', textContent: ' (ethics)' }) : null, k ? el('div', { className: 'p-note', textContent: k.name }) : null, e.notes ? el('div', { className: 'p-note', textContent: e.notes }) : null), el('td', { textContent: e.org || '' }), el('td', { textContent: c.name + (c.verifiable ? ' (verifiable)' : '') }), el('td', { textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }), el('td', { textContent: fmt(R.credits(e)) }), el('td', { textContent: e.verif || '' })); }))) : el('p', { textContent: 'No activities logged.' }));
+				...items.map(e => { const c = R.cat(e.cat), k = R.kind(e.kind); return el('tr', {}, el('td', { textContent: e.date + (e.end && e.end !== e.date ? ` to ${e.end}` : '') }), el('td', {}, e.title, e.ethics ? el('span', { className: 'p-eth', textContent: ' (ethics)' }) : null, k ? el('div', { className: 'p-note', textContent: k.name }) : null, e.notes ? el('div', { className: 'p-note', textContent: e.notes }) : null), el('td', {}, e.org || '', e.location ? el('div', { className: 'p-note', textContent: e.location }) : null), el('td', { textContent: c.name + (c.verifiable ? ' (verifiable)' : '') }), el('td', { textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }), el('td', { textContent: fmt(R.credits(e)) }), el('td', { textContent: e.verif || '' })); }))) : el('p', { textContent: 'No activities logged.' }));
 		if (L) {
 			out.push(el('h2', { textContent: 'Credits by category' }), el('table', {}, el('thead', {}, tr(['Category', `Earned in ${y}`, `Claimed from ${y - 2}`, `Claimed from ${y - 1}`, `Claimed from ${y}`, 'Total claimed'], true)), el('tbody', {},
 				...R.CATS.map(c => { const g = fy => (L.claim[fy] && L.claim[fy][c.id]) || 0; return tr([c.name + (c.verifiable ? ' (verifiable)' : ''), fmt(L.earned[c.id] || 0), fmt(g(y - 2)), fmt(g(y - 1)), fmt(g(y)), fmt(g(y - 2) + g(y - 1) + g(y))]); }),
@@ -735,7 +792,7 @@
 		const rows = csv(text);
 		if (!rows.length) return [];
 		const head = rows[0].map(h => h.trim().toLowerCase()), at = n => n.map(x => head.indexOf(x)).find(i => i >= 0) ?? -1;
-		const ix = { date: at(['date', 'start date', 'start']), end: at(['end date', 'end']), title: at(['activity', 'completed activity', 'description', 'title']), org: at(['organizer', 'organiser', 'provider']), cat: at(['category']), kind: at(['kind']), hours: at(['hours', 'number of hours']), credits: at(['credits', 'number of credits earned']), ethics: at(['ethics']), verif: at(['verification', 'proof']), notes: at(['notes']) };
+		const ix = { date: at(['date', 'start date', 'start']), end: at(['end date', 'end']), title: at(['activity', 'completed activity', 'description', 'title']), org: at(['organizer', 'organiser', 'provider']), location: at(['location', 'place', 'city']), cat: at(['category']), kind: at(['kind']), hours: at(['hours', 'number of hours']), credits: at(['credits', 'number of credits earned']), ethics: at(['ethics']), verif: at(['verification', 'proof']), notes: at(['notes']) };
 		if (ix.date < 0 || ix.title < 0 || ix.cat < 0) throw new Error('The first row needs column names, with at least Date, Activity and Category. The Guide shows how.');
 		const out = [];
 		for (const r of rows.slice(1)) {
@@ -745,7 +802,7 @@
 			const kind = cat === 'technical' ? (S.kindFrom(g('kind')) || '') : '';
 			const hours = R.num(g('hours')), credits = R.num(g('credits'));
 			if (!(hours > 0) && !(credits > 0) && !(kind && !R.kind(kind).perHour)) continue;
-			out.push({ date, end: S.toDate(g('end')) || '', title: g('title'), org: g('org'), cat, kind, hours: cat === 'technical' && kind && !R.kind(kind).perHour ? (hours || '') : (hours || credits), credits: credits || hours, ethics: /^(yes|y|true|1|x)$/i.test(g('ethics')), verif: g('verif'), notes: g('notes') });
+			out.push({ date, end: S.toDate(g('end')) || '', title: g('title'), org: g('org'), location: g('location'), cat, kind, hours: cat === 'technical' && kind && !R.kind(kind).perHour ? (hours || '') : (hours || credits), credits: credits || hours, ethics: /^(yes|y|true|1|x)$/i.test(g('ethics')), verif: g('verif'), notes: g('notes') });
 		}
 		return out;
 	}
@@ -809,6 +866,7 @@
 	// ── Starting up ──────────────────────────────
 
 	function renderAll() {
+		renderPlaces();
 		$('print-sheet').replaceChildren();
 		if ($('settings').open) { if (!editingDetails) fillDetails(); renderReqs(); }
 		if (view() === 'log') renderLogSummary();
