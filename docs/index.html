@@ -22,6 +22,7 @@
 		<script src="/assets/tools/2026-12/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
 		<script src="/assets/tools/2026-12/remember.js" data-remember="view layout"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
 		<script src="/assets/tools/2026-12/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
+		<script src="/assets/tools/2026-12/choices.js" defer></script>  <!-- tapping the picked category again unpicks it -->
 </head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
@@ -62,7 +63,7 @@
 				</div>
 				<div role="group" aria-labelledby="cat-label">
 					<span class="label" id="cat-label">Category</span>
-					<div class="choices cats" id="cats"></div>
+					<div class="choices cats" id="cats" data-unpick></div>
 					<p class="hint muted" id="cat-hint"></p>
 				</div>
 				<div id="kind-box" hidden><label for="kind">What kind</label><select id="kind"></select></div>
