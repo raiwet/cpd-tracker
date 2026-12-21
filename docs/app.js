@@ -470,6 +470,8 @@
 		goBack(e.id);
 	});
 	$('cancel').addEventListener('click', () => { clearForm(); say(''); goBack(); });
+	// Ctrl+Enter (Cmd+Enter on a Mac) anywhere in the form adds or saves the activity
+	$('view-log').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.target.closest('.iso-cal')) { e.preventDefault(); $('save').click(); } });
 	$('delete').addEventListener('click', () => {
 		const e = D.entries[editing];
 		if (!e) return;

@@ -472,3 +472,9 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 .eth-ok { color: var(--brand); font-weight: 600; }
 .eth-line .check { display: inline-flex; gap: 0.6rem; margin: 0; font-weight: 400; }
 .eth-why { flex-basis: 100%; }
+.keys { display: grid; grid-template-columns: max-content 1fr; gap: 0.45rem 1rem; margin: 0.4rem 0; }
+.keys dt { font-weight: 400; }
+.keys dd { margin: 0; }
+@media (max-width: 560px) { .keys { grid-template-columns: 1fr; gap: 0.1rem; } .keys dd { margin-bottom: 0.5rem; color: var(--text-muted); } }
+kbd { display: inline-block; min-width: 1.4em; padding: 0.05rem 0.4rem; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-bottom-width: 2px; border-radius: 6px; background: var(--pill-bg); font-family: inherit; font-size: 0.85em; font-weight: 600; line-height: 1.4; text-align: center; }
+.tool .keys dt, .dialog-body .keys dt { font-weight: 400; }
