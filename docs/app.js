@@ -388,11 +388,20 @@
 	function renderYears() {
 		const all = ledger(), first = firstYear(), last = lastYear();
 		if (showYear < first || showYear > last) showYear = thisYear();
-		$('year-pick').replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => last - i).map(y => {
-			const L = all[y];
-			const done = L && L.req.member && Object.values(L.met).every(Boolean);
-			return el('label', {}, el('input', { type: 'radio', name: 'year', value: y, checked: y === showYear }), el('span', { textContent: String(y) + (done ? ' \u2713' : '') }));
-		}));
+		// Up to six years as buttons; more than that, a drop-down
+		const years = Array.from({ length: last - first + 1 }, (_, i) => last - i);
+		const yearText = y => { const L = all[y]; return String(y) + (L && L.req.member && Object.values(L.met).every(Boolean) ? ' \u2713' : ''); };
+		const pick = $('year-pick'), asList = years.length > 6;
+		pick.classList.toggle('as-list', asList);
+		if (asList) {
+			pick.removeAttribute('role');
+			const s = el('select', { name: 'year' }, ...years.map(y => el('option', { value: y, textContent: yearText(y), selected: y === showYear })));
+			s.setAttribute('aria-label', 'Year');
+			pick.replaceChildren(s);
+		} else {
+			pick.setAttribute('role', 'radiogroup');
+			pick.replaceChildren(...years.map(y => el('label', {}, el('input', { type: 'radio', name: 'year', value: y, checked: y === showYear }), el('span', { textContent: yearText(y) }))));
+		}
 		const L = all[showYear];
 		const box = $('year-body');
 		if (!L || !L.req.member) { box.replaceChildren(el('p', { className: 'muted', textContent: L ? L.req.why + ' Nothing is needed this year.' : 'Nothing for this year.' })); return; }
