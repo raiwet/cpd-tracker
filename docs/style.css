@@ -413,3 +413,24 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 	.wide-only { display: none; }
 	.hist-head.stuck #table-note { display: none; }  /* holding at the top: just the buttons */
 }
+
+/* A verifiable activity with no evidence noted: a small red mark before its name */
+.missing { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.05rem; height: 1.05rem; margin-right: 0.45rem; border-radius: 50%; background: var(--danger); color: var(--danger-ink); font-size: 0.72rem; font-weight: 800; line-height: 1; vertical-align: 0.1em; cursor: help; }
+.sheet-table td.has-missing { padding-left: 0.5rem; }
+#year-evidence { display: inline-flex; align-items: center; gap: 0.5rem; }
+#year-evidence svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.print-side .row { flex-direction: column; align-items: flex-start; }
+@media print {
+	#print-sheet .p-evlist .e-tick { width: 8.5%; }
+	#print-sheet .p-evlist .e-date { width: 13.5%; }
+	#print-sheet .p-evlist .e-act { width: 32%; }
+	#print-sheet .p-evlist .e-cat { width: 12%; }
+	#print-sheet .p-evlist .e-cr { width: 8%; }
+	#print-sheet .p-evlist .e-ev { width: 26%; }
+	#print-sheet .p-box { text-align: center; }
+	#print-sheet .p-check { display: inline-block; width: 10pt; height: 10pt; border: 0.8pt solid #111; }
+	#print-sheet .p-missing { font-style: italic; color: #b42318; }
+	#print-sheet .p-evlist th:nth-child(5) { text-align: right; }
+	#print-sheet .p-evlist th:nth-child(6) { text-align: left; }
+	#print-sheet .p-evlist td:nth-child(2) { white-space: nowrap; overflow-wrap: normal; }
+}

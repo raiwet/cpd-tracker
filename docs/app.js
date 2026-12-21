@@ -539,7 +539,7 @@
 			el('div', { className: 'act-head' },
 				el('div', {}, el('span', { className: 'muted', textContent: niceDate(e.date) + (e.end && e.end !== e.date ? ` to ${niceDate(e.end)}` : '') }), el('span', { className: 'tag' + (c.verifiable ? ' ver' : ''), textContent: c.short }), e.ethics ? el('span', { className: 'tag eth', textContent: 'Ethics' }) : null),
 				b),
-			el('b', { className: 'act-title', textContent: e.title }),
+			el('b', { className: 'act-title' }, noEvidence(e) ? missingMark() : null, e.title),
 			el('p', { className: 'small' }, [e.org, R.carriedFor(e) ? `Banked going into ${R.carriedFor(e)}` : k ? k.name : '', `${plural(R.credits(e), 'credit', 'credits')}${e.hours && !(k && !k.perHour) ? '' : (e.hours ? ` · ${e.hours} h` : '')}`].filter(Boolean).join(' · ')),
 			placeLine(e),
 			proof,
@@ -594,6 +594,8 @@
 
 	const ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 	const ICON_BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+	const noEvidence = e => R.cat(e.cat).verifiable && !String(e.verif || '').trim() && !R.carriedFor(e);
+	const missingMark = () => { const m = el('span', { className: 'missing', textContent: '!', title: 'No evidence noted yet' }); m.setAttribute('role', 'img'); m.setAttribute('aria-label', 'No evidence noted yet'); return m; };
 	const sumTd = (key, cls) => { const td = el('td', { className: cls || '' }); td.dataset.sum = key; return td; };
 	function renderTable() {
 		const y = showYear, items = Object.values(D.entries).filter(e => R.yearOf(e) === y).sort((a, b) => a.date.localeCompare(b.date) || (a.logged || '').localeCompare(b.logged || ''));
@@ -632,7 +634,7 @@
 		b2.addEventListener('click', () => askDelete(e, () => removeEntry(e)));
 		const k = R.kind(e.kind);
 		const tr = el('tr', {},
-			el('td', {}, e.title, k ? el('div', { className: 'small muted', textContent: k.name }) : null),
+			el('td', { className: noEvidence(e) ? 'has-missing' : '' }, noEvidence(e) ? missingMark() : null, e.title, k ? el('div', { className: 'small muted', textContent: k.name }) : null),
 			el('td', { textContent: e.org || '' }),
 			el('td', { className: 'date' }, ...(e.end && e.end !== e.date ? [e.date, ' ', el('span', { className: 'to', textContent: 'to' }), el('br'), e.end] : [e.date])),
 			el('td', { className: 'num', textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }),
@@ -774,7 +776,7 @@
 			el('div', { className: 'row' }, save,
 				el('button', { type: 'button', textContent: editingPlan && has ? 'Cancel' : 'Edit', disabled: !has, onclick: () => { editingPlan = !editingPlan; renderYears(); } }),
 				!has && prev ? el('button', { type: 'button', textContent: `Start from ${y - 1}\u2019s`, onclick: () => { D.plans[y] = Object.assign({}, prev, { updated: new Date().toISOString() }); editingPlan = true; renderYears(); } }) : null),
-			el('div', { className: 'print-side' }, el('h3', { textContent: `Report for ${y}` }), el('p', { className: 'small muted', textContent: 'A report of the year for APEGS: your details, requirements, activities, credits, claims, bank and plan, with a line to sign. Or the year\u2019s activities as a spreadsheet.' }), el('div', { className: 'row' }, $('print'), el('button', { type: 'button', id: 'year-csv', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Download CSV</span>', onclick: () => downloadCsv(Object.values(D.entries).filter(e => R.yearOf(e) === y), `cpd-activities-${y}.csv`) }))));
+			el('div', { className: 'print-side' }, el('h3', { textContent: `Report for ${y}` }), el('p', { className: 'small muted', textContent: 'A report of the year for APEGS: your details, requirements, activities, credits, claims, bank and plan, with a line to sign. For an audit, the evidence list shows each verifiable activity and the document that proves it. Or download the year\u2019s activities as a spreadsheet.' }), el('div', { className: 'row' }, $('print'), el('button', { type: 'button', id: 'year-evidence', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 11l2 2 4-4"/><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg><span>Print evidence list</span>', onclick: () => { buildEvidence(y); setTimeout(() => print(), 50); } }), el('button', { type: 'button', id: 'year-csv', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Download CSV</span>', onclick: () => downloadCsv(Object.values(D.entries).filter(e => R.yearOf(e) === y), `cpd-activities-${y}.csv`) }))));
 		return [el('div', { className: 'yg-main' }, form), el('div', { className: 'yg-side' }, side)];
 	}
 
@@ -823,6 +825,30 @@
 		$('print-sheet').replaceChildren(...out.filter(Boolean));
 	}
 	addEventListener('beforeprint', () => { if (!$('print-sheet').childElementCount) buildPrint(showYear); });
+	addEventListener('afterprint', () => $('print-sheet').replaceChildren());
+
+	// For an audit: each verifiable activity and the document that shows it, with a box to tick once it's attached
+	function buildEvidence(y) {
+		const s = D.settings, items = Object.values(D.entries).filter(e => R.yearOf(e) === y && R.cat(e.cat).verifiable && !R.carriedFor(e)).sort((a, b) => a.date.localeCompare(b.date));
+		const missing = items.filter(noEvidence).length;
+		const out = [
+			el('h1', { textContent: `Evidence of completion, ${y}` }),
+			el('p', { className: 'p-sub', textContent: `Verifiable activities, and the document that shows each one${s.name ? `. ${s.name}` : ''}${s.number ? `, member ${s.number}` : ''}.` }),
+			items.length ? el('table', { className: 'p-acts p-evlist' },
+				el('colgroup', {}, ...['tick', 'date', 'act', 'cat', 'cr', 'ev'].map(k => el('col', { className: 'e-' + k }))),
+				el('thead', {}, el('tr', {}, ...['Attached', 'Date', 'Activity', 'Category', 'Credits', 'Evidence'].map(h => el('th', { textContent: h })))),
+				el('tbody', {}, ...items.map(e => el('tr', {},
+					el('td', { className: 'p-box' }, el('span', { className: 'p-check' })),
+					el('td', {}, e.date, e.end && e.end !== e.date ? el('div', { className: 'p-note', textContent: `to ${e.end}` }) : null),
+					el('td', {}, e.title, e.org ? el('div', { className: 'p-note', textContent: e.org }) : null),
+					el('td', { textContent: R.cat(e.cat).short + (e.ethics ? ', ethics' : '') }),
+					el('td', { className: 'p-num', textContent: fmt(R.credits(e)) }),
+					el('td', { className: noEvidence(e) ? 'p-missing' : '', textContent: noEvidence(e) ? 'Not noted yet' : e.verif }))))) : el('p', { textContent: 'No verifiable activities logged this year.' }),
+			missing ? el('p', { className: 'p-note', textContent: `${missing} ${missing === 1 ? 'activity has' : 'activities have'} no evidence noted. Add what it is and where it's kept in the tracker.` }) : null,
+			el('p', { className: 'p-foot' }, `Printed on ${today()}`, el('br'), 'APEGS may ask for proof of verifiable activities in a CPD audit: certificates, transcripts, attendance records or agendas.'),
+		];
+		$('print-sheet').replaceChildren(...out.filter(Boolean));
+	}
 
 	// ── A bubble above Settings until a Sheet is connected ──
 
