@@ -845,17 +845,16 @@
 		const out = [
 			el('h1', { textContent: `Continuing Professional Development, ${y}` }),
 			el('p', { className: 'p-sub', textContent: 'Annual activity record for APEGS' }),
-			// Who you are on the left, the year on the right
-			el('div', { className: 'p-details' },
-				el('table', {}, el('tbody', {}, tr(['Name', s.name || '']), tr(['Designation', designationFor(y)]), tr(['Member number', s.number || '']))),
-				el('table', {}, el('tbody', {}, tr(['Reporting year', String(y)]), tr(['Job title', p.job || '']), tr(['Area of practice', p.area || ''])))),
+			el('table', { className: 'p-details' }, el('tbody', {},
+				tr(['Name', s.name || '']), tr(['Member number', s.number || '']), designationFor(y) ? tr(['Designation', designationFor(y)]) : null, tr(['Reporting year', String(y)]),
+				p.job ? tr(['Job title', p.job]) : null, p.area ? tr(['Area of practice', p.area]) : null)),
 		];
 		if (L && L.req.member) {
-			out.push(el('h2', { textContent: 'Requirements' }), el('table', {}, el('thead', {}, tr(['', 'Needed', 'Claimed', 'Met'], true)), el('tbody', {},
-				tr(['Credits', fmt(L.req.credits), fmt(t.total), L.met.credits ? 'Yes' : 'No']),
-				L.old ? null : tr(['Verifiable credits', fmt(L.req.verifiable), fmt(t.verifiable), L.met.verifiable ? 'Yes' : 'No']),
-				L.req.categories ? tr(['Categories', String(L.req.categories), String(t.categories), L.met.categories ? 'Yes' : 'No']) : null,
-				L.req.ethics ? tr(['Verifiable ethics (hours)', '1', fmt(L.ethicsHours), L.met.ethics ? 'Yes' : 'No']) : null)),
+			out.push(el('h2', { textContent: 'Requirements' }), el('table', {}, el('thead', {}, tr(['', 'Needed', 'Claimed'], true)), el('tbody', {},
+				tr(['Credits', fmt(L.req.credits), fmt(t.total)]),
+				L.old ? null : tr(['Verifiable credits', fmt(L.req.verifiable), fmt(t.verifiable)]),
+				L.req.categories ? tr(['Categories', String(L.req.categories), String(t.categories)]) : null,
+				L.req.ethics ? tr(['Verifiable ethics (hours)', '1', fmt(L.ethicsHours)]) : null)),
 			L.req.why ? el('p', { className: 'p-note', textContent: L.req.why }) : null);
 		}
 		out.push(el('h2', { textContent: 'Activities' }),
@@ -899,7 +898,7 @@
 			el('p', { className: 'p-sub', textContent: `Verifiable activities, and the document that shows each one${s.name ? `. ${s.name}` : ''}${s.number ? `, member ${s.number}` : ''}.` }),
 			items.length ? el('table', { className: 'p-acts p-evlist' },
 				el('colgroup', {}, ...['tick', 'date', 'act', 'cat', 'cr', 'ev'].map(k => el('col', { className: 'e-' + k }))),
-				el('thead', {}, el('tr', {}, ...['Attached', 'Date', 'Activity', 'Category', 'Credits', 'Evidence'].map(h => el('th', { textContent: h })))),
+				el('thead', {}, el('tr', {}, ...['', 'Date', 'Activity', 'Category', 'Credits', 'Evidence'].map(h => el('th', { textContent: h })))),
 				el('tbody', {}, ...items.map(e => el('tr', {},
 					el('td', { className: 'p-box' }, el('span', { className: 'p-check' })),
 					el('td', {}, e.date, e.end && e.end !== e.date ? el('div', { className: 'p-note', textContent: `to ${e.end}` }) : null),

@@ -223,9 +223,9 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 	#print-sheet h2 { margin: 14pt 0 5pt; font-size: 12pt; break-after: avoid; }
 	#print-sheet table { width: 100%; border-collapse: collapse; margin: 0; }
 	#print-sheet th, #print-sheet td { padding: 3pt 5pt; border: 0.6pt solid #999; text-align: left; vertical-align: top; }
-	#print-sheet thead th { background: #eee; }
+	#print-sheet thead th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }  /* printers skip backgrounds unless asked */
 	#print-sheet tr { break-inside: avoid; }
-	#print-sheet .p-details { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20pt; margin-top: 6pt; }
+	#print-sheet .p-details { width: auto !important; margin-top: 6pt !important; }
 	#print-sheet .p-details th, #print-sheet .p-details td { border: 0; padding: 1.5pt 8pt 1.5pt 0; }
 	#print-sheet .p-details td:first-child { width: 8.5em; color: #555; white-space: nowrap; }
 	#print-sheet .p-acts { table-layout: fixed; }
@@ -421,9 +421,9 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 #year-evidence svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .print-side .row { flex-direction: column; align-items: flex-start; }
 @media print {
-	#print-sheet .p-evlist .e-tick { width: 8.5%; }
+	#print-sheet .p-evlist .e-tick { width: 4.5%; }
 	#print-sheet .p-evlist .e-date { width: 13.5%; }
-	#print-sheet .p-evlist .e-act { width: 32%; }
+	#print-sheet .p-evlist .e-act { width: 36%; }
 	#print-sheet .p-evlist .e-cat { width: 12%; }
 	#print-sheet .p-evlist .e-cr { width: 8%; }
 	#print-sheet .p-evlist .e-ev { width: 26%; }
