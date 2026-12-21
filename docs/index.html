@@ -79,6 +79,7 @@
 				<div class="row">
 					<button type="button" class="main" id="save">Add activity</button>
 					<button type="button" id="cancel" hidden>Cancel</button>
+					<button type="button" class="quiet" id="clear" hidden>Clear</button>
 				</div>
 				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this activity</button></div>
 				<div class="log-summary side" id="log-summary"></div>
@@ -202,6 +203,15 @@
 					<p id="del-what"></p>
 					<p class="muted small">It's removed here and from your Google Sheet or Excel file. You can undo it for a few seconds afterwards.</p>
 					<div class="row"><button type="button" class="danger" id="del-go">Delete</button><button type="button" id="del-cancel">Keep it</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── Clearing the form ───────────────── -->
+			<dialog id="clear-dialog" class="small-dialog" aria-labelledby="clear-title">
+				<div class="dialog-head"><h2 id="clear-title">Clear the form?</h2><button type="button" data-close>Cancel</button></div>
+				<div class="dialog-body">
+					<p>Everything you've typed for this activity will be cleared. Nothing you've already added changes.</p>
+					<div class="row"><button type="button" class="danger" id="clear-go">Clear</button><button type="button" id="clear-keep">Keep typing</button></div>
 				</div>
 			</dialog>
 

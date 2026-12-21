@@ -271,7 +271,7 @@
 		renderAll();
 	}
 	function go(v) { document.querySelector(`[name=view][value=${v}]`).checked = true; showView(); }
-	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', () => { backTo = null; if (!editing) $('cancel').hidden = true; showView(); }));  // tapping a tab yourself: no going back afterwards
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', () => { backTo = null; if (!editing) $('cancel').hidden = true; showClear(); showView(); }));  // tapping a tab yourself: no going back afterwards
 
 	// One year for the whole page: the summary beside Log, Activities and Years all show it
 	let showYear = thisYear();
@@ -394,7 +394,16 @@
 		$('editing').hidden = true;
 		fit($('notes'));
 		showForm();
+		showClear();
 	}
+	// Clear: only for a new activity started here in Log, once something's been filled in
+	const typed = () => ['end', 'title', 'org', 'location', 'hours', 'verif', 'notes'].some(id => $(id).value.trim()) || $('ethics').checked || !!document.querySelector('[name=cat]:checked');
+	function showClear() { $('clear').hidden = !!editing || !!backTo || !typed(); }
+	$('view-log').addEventListener('input', () => showClear());
+	$('view-log').addEventListener('change', () => showClear());
+	$('clear').addEventListener('click', () => { $('clear-dialog').showModal(); $('clear-keep').focus(); });
+	$('clear-keep').addEventListener('click', () => $('clear-dialog').close());
+	$('clear-go').addEventListener('click', () => { $('clear-dialog').close(); clearForm(); $('title').focus(); });
 	// Editing or adding from Activities: back to the same place there afterwards
 	let backTo = null;
 	const fromActivities = () => { if (view() === 'history') backTo = { y: scrollY }; };
@@ -426,6 +435,7 @@
 		$('cancel').hidden = $('delete-row').hidden = false;
 		$('editing').hidden = false;
 		$('editing-text').textContent = `Editing ${e.title}.`;
+		showClear();
 		say('');
 		requestAnimationFrame(() => fit($('notes')));
 		showForm();
@@ -546,6 +556,7 @@
 		fromActivities();
 		clearForm();
 		$('cancel').hidden = false;  // back to Activities without adding
+		showClear();
 		go('log');
 		if (showYear !== thisYear()) $('date').value = '';  // a past year: pick the day
 		scrollTo({ top: 0 });
