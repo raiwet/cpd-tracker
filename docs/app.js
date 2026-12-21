@@ -656,7 +656,7 @@
 			el('span', { className: 'meter-value', textContent: `${fmt(have)} of ${fmt(need)}${unit || ''}` }),
 			el('span', { className: 'meter-check', textContent: ok ? '\u2713' : '' }));
 		rows.push(row('Credits', t.total, r.credits, L.met.credits));
-		rows.push(row('Verifiable', t.verifiable, r.verifiable, L.met.verifiable));
+		if (!L.old) rows.push(row('Verifiable', t.verifiable, r.verifiable, L.met.verifiable));  // the program before 2024 had no verifiable minimum
 		if (r.categories) rows.push(row('Categories', t.categories, r.categories, L.met.categories));
 		if (r.ethics) rows.push(row('Ethics', L.ethicsHours, 1, L.met.ethics));
 		return el('div', { className: 'meters' + (compact ? ' compact' : '') }, ...rows);
@@ -666,25 +666,25 @@
 		const change = adjustButton();
 		if (!L || !L.req.member) { $('print-home').append($('print')); box.replaceChildren(el('p', { className: 'muted' }, L ? L.req.why + ' Nothing is needed this year.' : 'Nothing for this year.'), change); return; }
 		const past = showYear < thisYear(), allMet = Object.values(L.met).every(Boolean);
-		const status = allMet ? 'Requirements met' : past ? 'Requirements not met' : 'In progress';
+		const status = allMet ? 'Requirements met' : L.old && !L.recorded ? 'Nothing recorded yet' : past ? 'Requirements not met' : 'In progress';
 		const part = (cls, ...kids) => el('div', { className: cls }, ...kids.filter(Boolean));
 		box.replaceChildren(el('div', { className: 'year-grid' },
-			el('div', { className: 'yg-full year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'status' + (allMet ? ' ok' : past ? ' bad' : ''), textContent: status })),
+			el('div', { className: 'yg-full year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'status' + (allMet ? ' ok' : L.old && !L.recorded ? '' : past ? ' bad' : ''), textContent: status })),
 			part('yg-main',
-				el('p', { className: 'muted small' }, [L.req.why, `Needs ${fmt(L.req.credits)} credits (${fmt(L.req.verifiable)} verifiable)${L.req.categories ? ` in ${L.req.categories} categories` : ''}${L.req.ethics ? ', and an hour of verifiable ethics' : ''}.`, showYear === thisYear() ? `Report it online by January 31, ${showYear + 1}.` : ''].filter(Boolean).join(' ')),
+				el('p', { className: 'muted small' }, [L.req.why, (L.old ? `Needed ${fmt(L.req.credits)} credits${L.req.categories ? ` from at least ${L.req.categories} categories` : ''}${L.req.ethics ? ', and an hour of verifiable ethics' : ''}.` : `Needs ${fmt(L.req.credits)} credits (${fmt(L.req.verifiable)} verifiable)${L.req.categories ? ` in ${L.req.categories} categories` : ''}${L.req.ethics ? ', and an hour of verifiable ethics' : ''}.`), showYear === thisYear() ? `Report it online by January 31, ${showYear + 1}.` : ''].filter(Boolean).join(' ')),
 				meters(L),
 				change,
 				L.carried ? el('p', { className: 'small muted', textContent: `Includes credits carried over from the APEGS tracker. They count only from the year it says they were still banked going into.` }) : null,
-				L.req.ethics && !L.met.ethics ? el('p', { className: 'warn', textContent: `No verifiable ethics hour yet${L.ethicsHours ? ` (${fmt(L.ethicsHours)} h so far)` : ''}. Tick "Ethics" on a verifiable activity, like an APEGS ethics module.` }) : null),
+				L.req.ethics && !L.met.ethics && !L.old ? el('p', { className: 'warn', textContent: `No verifiable ethics hour yet${L.ethicsHours ? ` (${fmt(L.ethicsHours)} h so far)` : ''}. Tick "Ethics" on a verifiable activity, like an APEGS ethics module.` }) : null),
 			part('yg-side', earnedBlock(L)),
-			part('yg-main', claimBlock(L, all)),
-			part('yg-side', bankBlock(L)),
+			...(L.old ? [part('yg-main', reportedBlock(L)), part('yg-side', el('section', { className: 'card' }, el('h3', { textContent: 'The program before 2024' }), el('p', { className: 'small muted', textContent: '80 credits a year from at least 3 of six categories, each up to its maximum, and an hour of verifiable ethics (recorded under Formal Activity). Professional Practice counted 1 credit for every 15 hours of work.' }), el('p', { className: 'small muted', textContent: 'Record here what you reported to APEGS for the year. Those years stand on their own: nothing from them banks into 2024 onwards.' })))]
+				: [part('yg-main', claimBlock(L, all)), part('yg-side', bankBlock(L))]),
 			...planBlock()));
 	}
 
 	function earnedBlock(L) {
 		const rows = R.CATS.map(c => el('tr', {}, el('th', { scope: 'row', textContent: c.short + (c.verifiable ? ' *' : '') }), el('td', { textContent: fmt(L.earned[c.id] || 0) })));
-		return el('section', { className: 'card' }, el('h3', { textContent: `Earned in ${L.year}` }),
+		return el('section', { className: 'card' }, el('h3', { textContent: L.old ? `Logged here for ${L.year}` : `Earned in ${L.year}` }),
 			el('table', { className: 'grid' }, el('tbody', {}, ...rows, el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), el('td', { textContent: fmt(L.earnedTotal) })))),
 			el('p', { className: 'small muted', textContent: '* verifiable' }));
 	}
@@ -737,6 +737,47 @@
 			if (sum) sum.textContent = fmt(tt.total);
 			if (line) line.textContent = `* verifiable. Claimed: ${fmt(tt.total)} credits, ${fmt(tt.verifiable)} verifiable, in ${tt.categories} ${tt.categories === 1 ? 'category' : 'categories'}.`;
 		}
+	}
+
+	// Before 2024: what you reported, laid out like APEGS Central's form at the time
+	function reportedBlock(L) {
+		const y = L.year, rep = Object.assign({}, L.reported);
+		const box = (c) => {
+			const i = el('input', { type: 'text', inputMode: 'decimal', className: 'claim-input', value: rep[c.id] ? fmt(rep[c.id]) : '' });
+			i.setAttribute('aria-label', `${c.name}, credits reported`);
+			i.addEventListener('input', () => { const n = R.num(i.value); if (n > 0) rep[c.id] = n; else delete rep[c.id]; update(); });
+			return i;
+		};
+		const eth = el('input', { type: 'checkbox', checked: !!rep.ethics });
+		eth.addEventListener('change', () => { if (eth.checked) rep.ethics = 1; else delete rep.ethics; update(); });
+		const logged = c => { const n = c.id === 'practice' ? 0 : (L.earned[c.id] || 0); return n ? `${fmt(n)} logged` : ''; };
+		const totalCell = el('td', { className: 'claim-total' }), line = el('p', { className: 'small muted' });
+		const save = el('button', { type: 'button', className: 'main', textContent: L.recorded ? 'Save changes' : 'Save as reported', disabled: true, onclick: () => {
+			const clean = Object.fromEntries(Object.entries(rep).filter(([, v]) => v > 0));
+			if (Object.keys(clean).length) D.claims[y] = { [y]: clean }; else delete D.claims[y];
+			stamp('claims', y); queue({ type: 'claims' }); renderYears(); sync();
+			say(`Saved what you reported for ${y}.`);
+		} });
+		const start = JSON.stringify(L.reported);
+		function update() {
+			const t = R.oldTotals(rep);
+			totalCell.textContent = fmt(t.total);
+			const over = R.OLD_CATS.filter(c => (rep[c.id] || 0) > c.max).map(c => c.name);
+			line.textContent = `${fmt(t.total)} of ${fmt(L.req.credits)} credits, in ${t.categories} of ${L.req.categories} categories, ethics ${t.ethics ? 'done' : 'not ticked'}.` + (over.length ? ` Over the maximum, so only the maximum counts: ${over.join(', ')}.` : '');
+			save.disabled = JSON.stringify(Object.fromEntries(Object.entries(rep).filter(([, v]) => v > 0))) === start;
+		}
+		const block = el('section', { className: 'card' }, el('h3', { textContent: `What you reported for ${y}` }),
+			el('p', { className: 'small muted', textContent: 'The credits you entered in APEGS Central for the year, so they\u2019re kept with your log. Activities logged here are shown for comparison.' }),
+			el('div', { className: 'table-wrap' }, el('table', { className: 'grid claim reported' },
+				el('thead', {}, el('tr', {}, ...['Category', 'Credits', '', ''].map(h => el('th', { textContent: h })))),
+				el('tbody', {},
+					el('tr', {}, el('th', { scope: 'row', textContent: 'Ethics training' }), el('td', {}, el('label', { className: 'check' }, eth, 'Yes')), el('td'), el('td')),
+					...R.OLD_CATS.map(c => el('tr', {}, el('th', { scope: 'row', textContent: c.name }), el('td', {}, box(c)), el('td', { className: 'muted small', textContent: `max ${c.max}` }), el('td', { className: 'muted small', textContent: logged(c) }))),
+					el('tr', { className: 'total' }, el('th', { scope: 'row', textContent: 'Total' }), totalCell, el('td'), el('td'))))),
+			line,
+			el('div', { className: 'row' }, save));
+		update();
+		return block;
 	}
 
 	function bankBlock(L) {
@@ -799,7 +840,7 @@
 		if (L && L.req.member) {
 			out.push(el('h2', { textContent: 'Requirements' }), el('table', {}, el('thead', {}, tr(['', 'Needed', 'Claimed', 'Met'], true)), el('tbody', {},
 				tr(['Credits', fmt(L.req.credits), fmt(t.total), L.met.credits ? 'Yes' : 'No']),
-				tr(['Verifiable credits', fmt(L.req.verifiable), fmt(t.verifiable), L.met.verifiable ? 'Yes' : 'No']),
+				L.old ? null : tr(['Verifiable credits', fmt(L.req.verifiable), fmt(t.verifiable), L.met.verifiable ? 'Yes' : 'No']),
 				L.req.categories ? tr(['Categories', String(L.req.categories), String(t.categories), L.met.categories ? 'Yes' : 'No']) : null,
 				L.req.ethics ? tr(['Verifiable ethics (hours)', '1', fmt(L.ethicsHours), L.met.ethics ? 'Yes' : 'No']) : null)),
 			L.req.why ? el('p', { className: 'p-note', textContent: L.req.why }) : null);
@@ -807,7 +848,16 @@
 		out.push(el('h2', { textContent: 'Activities' }),
 			items.length ? el('table', { className: 'p-acts' }, el('colgroup', {}, ...['date', 'act', 'org', 'cat', 'hrs', 'cr'].map(k => el('col', { className: 'p-' + k }))), el('thead', {}, tr(['Date', 'Activity', 'Organizer', 'Category', 'Hours', 'Credits'], true)), el('tbody', {},
 				...items.map(e => { const c = R.cat(e.cat), k = R.kind(e.kind); return el('tr', {}, el('td', {}, e.date, e.end && e.end !== e.date ? el('div', { className: 'p-note', textContent: `to ${e.end}` }) : null), el('td', {}, e.title, e.ethics ? el('span', { className: 'p-eth', textContent: ' (ethics)' }) : null, k ? el('div', { className: 'p-note', textContent: k.name }) : null, e.notes ? el('div', { className: 'p-note', textContent: e.notes }) : null), el('td', {}, e.org || '', e.location ? el('div', { className: 'p-note', textContent: e.location }) : null), el('td', {}, c.name, c.verifiable ? el('div', { className: 'p-note', textContent: 'Verifiable' }) : null), el('td', { className: 'p-num', textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }), el('td', { className: 'p-num', textContent: fmt(R.credits(e)) })); }))) : el('p', { textContent: 'No activities logged.' }));
-		if (L) {
+		if (L && L.old) {
+			// Before 2024: what was reported, each category up to its maximum
+			const rep = L.reported || {};
+			out.push(el('h2', { textContent: 'Reported to APEGS' }), el('table', {}, el('thead', {}, tr(['Category', 'Maximum', 'Reported', 'Counted'], true)), el('tbody', {},
+				tr(['Ethics training', '', rep.ethics ? 'Yes' : 'No', '']),
+				...R.OLD_CATS.map(c => { const v = R.num(rep[c.id]) || 0; return tr([c.name, String(c.max), v ? fmt(v) : '', v ? fmt(Math.min(v, c.max)) : '']); }),
+				tr(['Total', '', '', fmt(t.total)]))),
+				el('p', { className: 'p-note', textContent: L.recorded ? 'Under the CPD program before 2024: 80 credits from at least 3 categories, and an hour of verifiable ethics.' : 'Nothing recorded as reported for this year.' }));
+		}
+		if (L && !L.old) {
 			out.push(el('h2', { textContent: 'Credits by category' }), el('table', {}, el('thead', {}, tr(['Category', `Earned in ${y}`, `Claimed from ${y - 2}`, `Claimed from ${y - 1}`, `Claimed from ${y}`, 'Total claimed'], true)), el('tbody', {},
 				...R.CATS.map(c => { const g = fy => (L.claim[fy] && L.claim[fy][c.id]) || 0; return tr([c.name + (c.verifiable ? ' (verifiable)' : ''), fmt(L.earned[c.id] || 0), fmt(g(y - 2)), fmt(g(y - 1)), fmt(g(y)), fmt(g(y - 2) + g(y - 1) + g(y))]); }),
 				tr(['Total', fmt(L.earnedTotal), '', '', '', fmt(t.total)]))),
@@ -821,7 +871,7 @@
 		if (p.planned || p.goals) out.push(el('h2', { textContent: `CPD Plan for ${y}` }), p.goals ? el('p', { className: 'p-pre', textContent: p.goals }) : null, p.planned ? el('ul', {}, ...p.planned.split('\n').map(l => l.trim()).filter(Boolean).map(l => el('li', { textContent: l.replace(/^[-•*]\s*/, '') }))) : null);
 		out.push(el('p', { className: 'p-cert', textContent: 'I certify that the information above is true and correct.' }),
 			el('div', { className: 'p-sign' }, el('span', { textContent: 'Signature' }), el('span', { textContent: 'Date' })),
-			el('p', { className: 'p-foot' }, `Printed on ${today()}`, el('br'), 'Requirements follow the APEGS Continuing Professional Development Program, January 2026.'));
+			el('p', { className: 'p-foot' }, `Printed on ${today()}`, el('br'), L && L.old ? 'Requirements follow the APEGS Continuing Professional Development Program, March 2021.' : 'Requirements follow the APEGS Continuing Professional Development Program, January 2026.'));
 		$('print-sheet').replaceChildren(...out.filter(Boolean));
 	}
 	addEventListener('beforeprint', () => { if (!$('print-sheet').childElementCount) buildPrint(showYear); });

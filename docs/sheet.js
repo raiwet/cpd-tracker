@@ -49,7 +49,7 @@ const S = (function () {
 	function claimsFrom(table) {
 		const out = {};
 		for (const o of objects(table)) {
-			const y = Number(o['Reporting year']), fy = Number(o['Credits from']), c = R.catFrom(o['Category']), n = R.num(o['Credits']);
+			const y = Number(o['Reporting year']), fy = Number(o['Credits from']), c = R.isOld(y) ? R.anyCatFrom(o['Category']) : R.catFrom(o['Category']), n = R.num(o['Credits']);
 			if (!y || !fy || !c || !(n > 0)) continue;
 			out[y] = out[y] || {};
 			out[y][fy] = out[y][fy] || {};
@@ -59,7 +59,9 @@ const S = (function () {
 	}
 	const claimRows = claims => {
 		const rows = [];
-		for (const y of Object.keys(claims).sort()) for (const fy of Object.keys(claims[y]).sort()) for (const c of R.CATS) {
+		// Before 2024: the old program's six categories, and the ethics tick as 1
+		const named = y => R.isOld(y) ? R.OLD_CATS.concat([{ id: 'ethics', name: 'Ethics training' }]) : R.CATS;
+		for (const y of Object.keys(claims).sort()) for (const fy of Object.keys(claims[y]).sort()) for (const c of named(y)) {
 			const n = claims[y][fy][c.id];
 			if (n > 0) rows.push([Number(y), Number(fy), c.name, n]);
 		}

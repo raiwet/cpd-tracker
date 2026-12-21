@@ -12,6 +12,30 @@ const R = (function () {
 		{ id: 'participation', name: 'Participation', short: 'Participation', verifiable: false, hint: 'Mentoring, networking, committees, outreach and community service. 1 hour = 1 credit.' },
 	];
 	const cat = id => CATS.find(c => c.id === id);
+
+	// The program before 2024 (to the 2023 reporting year): 80 credits a year from at least 3 of six
+	// categories, each with a yearly maximum, plus an hour of verifiable ethics (March 2021 program document).
+	// For those years you record what you reported; they don't bank into 2024 onwards.
+	const OLD_UNTIL = 2023;
+	const isOld = y => Number(y) <= OLD_UNTIL;
+	const OLD_CATS = [
+		{ id: 'practice', name: 'Professional Practice', max: 50 },
+		{ id: 'formal', name: 'Formal Activity', max: 30 },
+		{ id: 'informal', name: 'Informal Activity', max: 30 },
+		{ id: 'participation', name: 'Participation', max: 20 },
+		{ id: 'presenting', name: 'Presentations', max: 20 },
+		{ id: 'technical', name: 'Contributions to Knowledge', max: 30 },
+	];
+	const OLD_FIRST_YEAR = { 12: 80, 11: 73, 10: 67, 9: 60, 8: 53, 7: 47, 6: 40, 5: 33, 4: 27, 3: 20, 2: 13, 1: 0 };
+	// Category names in the Claims tab, either program's
+	const anyCatFrom = name => /^professional practice/i.test(String(name || '').trim()) ? 'practice' : /^ethics training$/i.test(String(name || '').trim()) ? 'ethics' : catFrom(name);
+	// What a reported old year adds up to: each category up to its maximum
+	function oldTotals(rep) {
+		rep = rep || {};
+		let total = 0, categories = 0;
+		for (const c of OLD_CATS) { const v = num(rep[c.id]) || 0; if (v > 0) { categories++; total += Math.min(v, c.max); } }
+		return { total: round(total), categories, ethics: !!rep.ethics };
+	}
 	// Older trackers used other names; anything that starts like one of these is that category
 	function catFrom(text) {
 		const s = String(text || '').toLowerCase().trim();
@@ -69,12 +93,18 @@ const R = (function () {
 		const start = joined ? Number(joined.slice(0, 4)) : 0;
 		let r = { member: true, credits: 30, verifiable: 12, categories: 2, ethics: true, why: '' };
 		if (start && year < start) return { member: false, credits: 0, verifiable: 0, categories: 0, ethics: false, why: 'Before you joined APEGS.' };
-		if (start && year === start) {
+		if (isOld(year)) {
+			r = { member: true, old: true, credits: 80, verifiable: 0, categories: 3, ethics: true, why: 'The CPD program before 2024.' };
+			if (start && year === start) {
+				const months = monthsInFirstYear(joined);
+				r = Object.assign(r, { credits: OLD_FIRST_YEAR[months], categories: months === 1 ? 0 : 3, why: `The CPD program before 2024. Your first year: ${months} month${months === 1 ? '' : 's'} as a member.` });
+			}
+		} else if (start && year === start) {
 			const months = monthsInFirstYear(joined), [c, v] = FIRST_YEAR[months];
 			r = { member: true, credits: c, verifiable: v, categories: months === 1 ? 0 : 2, ethics: true, why: `Your first year: ${months} month${months === 1 ? '' : 's'} as a member.` };
 		}
 		const o = overrides && overrides[year];
-		if (o) r = { member: true, credits: num(o.credits) === '' ? r.credits : num(o.credits), verifiable: num(o.verifiable) === '' ? r.verifiable : num(o.verifiable), categories: num(o.categories) === '' ? r.categories : num(o.categories), ethics: o.ethics !== false, why: o.reason || 'Changed for this year.' };
+		if (o) r = { member: true, old: r.old, credits: num(o.credits) === '' ? r.credits : num(o.credits), verifiable: num(o.verifiable) === '' ? r.verifiable : num(o.verifiable), categories: num(o.categories) === '' ? r.categories : num(o.categories), ethics: o.ethics !== false, why: o.reason || 'Changed for this year.' };
 		return r;
 	}
 
@@ -169,8 +199,18 @@ const R = (function () {
 			// Carried credits join the bank in the year they were still banked going into
 			for (const e of carried) if (carriedFor(e) === y) { const fy = yearOf(e); left[fy] = left[fy] || {}; left[fy][e.cat] = round((left[fy][e.cat] || 0) + credits(e)); }
 			const req = requirement(y, settings, overrides);
+			const same = fy => isOld(fy) === isOld(y);  // credits never cross between the two programs
+			if (req.old) {
+				const rep = (recorded && recorded[y] && recorded[y][y]) || {}, t = oldTotals(rep), eh = ethicsHours(entries, y), has = Object.keys(rep).length > 0;
+				years[y] = {
+					year: y, req, old: true, reported: rep, recorded: has, earned: shown[y] || {}, earnedTotal: round(Object.values(shown[y] || {}).reduce((a, b) => a + b, 0)), carried: false, avail: {}, claim: {}, over: [], expiring: {}, bank: {},
+					totals: { total: t.total, verifiable: 0, categories: t.categories }, ethicsHours: Math.max(eh, t.ethics ? 1 : 0),
+					met: { credits: t.total >= req.credits - 0.001, verifiable: true, categories: t.categories >= req.categories, ethics: !req.ethics || t.ethics || eh >= 1 },
+				};
+				continue;
+			}
 			const avail = {};
-			for (const fy of [y - 2, y - 1, y]) if (left[fy]) avail[fy] = Object.assign({}, left[fy]);
+			for (const fy of [y - 2, y - 1, y]) if (left[fy] && same(fy)) avail[fy] = Object.assign({}, left[fy]);
 			const rec = recorded && recorded[y];
 			const claim = rec ? rec : (req.member ? suggest(req, avail, y) : {});
 			const over = [];
@@ -181,9 +221,9 @@ const R = (function () {
 			}
 			const t = claimTotals(claim), eh = ethicsHours(entries, y);
 			const expiring = {};
-			if (left[y - 2]) for (const [c, v] of Object.entries(left[y - 2])) if (v > 0) expiring[c] = v;
+			if (left[y - 2] && same(y - 2)) for (const [c, v] of Object.entries(left[y - 2])) if (v > 0) expiring[c] = v;
 			const bank = {};
-			for (const fy of [y - 1, y]) if (left[fy]) for (const [c, v] of Object.entries(left[fy])) if (v > 0) { bank[fy] = bank[fy] || {}; bank[fy][c] = v; }
+			for (const fy of [y - 1, y]) if (left[fy] && same(fy)) for (const [c, v] of Object.entries(left[fy])) if (v > 0) { bank[fy] = bank[fy] || {}; bank[fy][c] = v; }
 			years[y] = {
 				year: y, req, earned: shown[y] || {}, earnedTotal: round(Object.values(shown[y] || {}).reduce((a, b) => a + b, 0)), carried: carried.filter(e => yearOf(e) === y).length > 0, avail, claim, recorded: !!rec, totals: t, ethicsHours: eh, over,
 				met: { credits: t.total >= req.credits - 0.001, verifiable: t.verifiable >= req.verifiable - 0.001, categories: t.categories >= req.categories, ethics: !req.ethics || eh >= 1 },
@@ -193,5 +233,5 @@ const R = (function () {
 		return years;
 	}
 
-	return { carriedFor, CATS, KINDS, cat, kind, catFrom, num, round, fmt, credits, requirement, monthsInFirstYear, earned, ethicsHours, suggest, ledger, claimTotals, yearOf };
+	return { OLD_UNTIL, OLD_CATS, isOld, oldTotals, anyCatFrom, carriedFor, CATS, KINDS, cat, kind, catFrom, num, round, fmt, credits, requirement, monthsInFirstYear, earned, ethicsHours, suggest, ledger, claimTotals, yearOf };
 })();
