@@ -989,6 +989,8 @@
 		const url = $('url').value.trim(), key = $('key').value.trim();
 		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { showConnection('That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.'); return; }
 		if (!key) { showConnection('Paste in the key too.'); return; }
+		showConnection('Checking the Sheet…');
+		if (!(await SY.checkSheet(url, key))) return showConnection('Not connected. Nothing was changed in that Sheet.');  // another tracker's Sheet, and you said no
 		C = { url, key };
 		keepSheet();
 		D.mergeNext = true;  // a device with its own log: keep what's newer on each side
