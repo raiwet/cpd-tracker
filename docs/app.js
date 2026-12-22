@@ -411,8 +411,6 @@
 		card.dataset.id = e.id;
 		return card;
 	}
-	// A soft shadow under the header once it's holding at the top
-	new IntersectionObserver(([en]) => $('view-history').querySelector('.hist-head').classList.toggle('stuck', en.intersectionRatio < 1), { threshold: 1 }).observe((() => { const s = el('div', { style: 'height: 1px; margin: 0' }); $('view-history').prepend(s); return s; })());
 	$('add-new').addEventListener('click', () => {
 		fromActivities();
 		clearForm();

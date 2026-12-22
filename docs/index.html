@@ -40,6 +40,7 @@
 		<script src="/assets/js/projects/2026-12/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
 		<script src="/assets/js/projects/2026-12/choices.js" defer></script>  <!-- tapping the picked category again unpicks it -->
 		<script src="/assets/js/projects/2026-12/install.js" defer></script>  <!-- works offline, and can be installed -->
+		<script src="/assets/js/projects/2026-12/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
 </head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
@@ -48,13 +49,13 @@
 			<img class="logo" src="icon.svg" alt="">
 			<h1>CPD Tracker</h1>
 
-			<div class="top-row">
+			<div class="top-row pin">
 				<div class="choices views" role="radiogroup" aria-label="View">
 					<label><input type="radio" name="view" value="log" checked><span>Log</span></label>
 					<label><input type="radio" name="view" value="history"><span>Activities</span></label>
 					<label><input type="radio" name="view" value="years"><span>Reporting</span></label>
 				</div>
-				<div class="year-box"><label for="year">Year</label><select id="year"></select></div>
+				<div class="year-box pin-hide"><label for="year">Year</label><select id="year"></select></div>
 			</div>
 			<div class="bar">
 				<p class="sync muted" id="sync" role="status"></p>
@@ -105,7 +106,7 @@
 
 			<!-- ── Activities─────────────────────────── -->
 			<section id="view-history" hidden>
-				<div class="hist-head">
+				<div class="hist-head pin pin-2">
 				<div class="hist-top">
 				<div class="choices views two-way small-tabs" role="radiogroup" aria-label="Show as">
 					<label><input type="radio" name="layout" value="list" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Detailed</span></label>

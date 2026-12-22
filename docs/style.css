@@ -195,6 +195,7 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .card > * + * { margin-top: 0.7rem; }
 .card h3 { margin: 0; font-size: 1.15rem; }
 .table-wrap { overflow-x: auto; }
+@media (max-width: 959px) { .table-wrap { margin-left: -25px; margin-right: -25px; padding: 0 25px; } }  /* scrolls right to the screen edges */
 .grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .grid th, .grid td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--pill-bg); text-align: right; }
 .grid th:first-child, .grid td:first-child { text-align: left; }
@@ -294,7 +295,7 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .tsec h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
 .tsec h3 span { font-size: 0.9rem; font-weight: 400; }
 .tsec-note:empty { display: none; }
-.sheet-table { width: 100%; min-width: 640px; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet-table { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }  /* on a phone: about as wide as on a computer, and it scrolls sideways */
 .sheet-table th, .sheet-table td { padding: 2px 3px; border-bottom: 1px solid var(--pill-bg); text-align: left; vertical-align: top; font-size: 0.875rem; }
 .sheet-table td.num, .sheet-table td.eth, .sheet-table td.tools, .sheet-table td.muted { padding-top: 0.45rem; }
 .sheet-table td { padding: 0.5rem; overflow-wrap: anywhere; }
@@ -400,9 +401,8 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 .sheet-table .date .to { color: var(--text-muted); }  /* both dates the same size; only "to" softer */
 
 /* List or Table, Add activity and the note under them stay at the top while you scroll */
-.hist-head { position: sticky; top: 0; z-index: 5; margin: 0 -25px; padding: 0.7rem 25px; background: var(--bg); }
+.tool .hist-head.pin { margin: 0 -25px; padding: 0.7rem 25px; }  /* the second pinned row (pin.js), under the tabs */
 .hist-head > * + * { margin-top: 0.6rem; }
-.hist-head.stuck { box-shadow: 0 8px 14px -12px rgb(0 0 0 / 0.35); }
 #view-history > .hist-head + * { margin-top: 0.4rem; }
 #view-history > .hist-head { margin-top: 0 !important; }
 #view-history [data-id] { scroll-margin-top: 9rem; }  /* not hidden under the header when shown */
