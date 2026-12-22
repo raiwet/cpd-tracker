@@ -119,4 +119,21 @@ test.describe('CPD Tracker', () => {
 		await page.click('#open-settings');
 		await expect(page.locator('input[name=sync-store][value="file:xlsx"]')).toBeChecked();
 	});
+
+	test('an evidence link opens from both views', async ({ page }) => {
+		await page.goto('./');
+		await page.fill('#title', 'Linked course');
+		await page.evaluate(() => { const r = document.querySelector('[name=cat]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); });
+		await page.fill('#hours', '3');
+		await page.fill('#verif', 'Certificate');
+		await page.fill('#verif-link', 'drive.google.com/file/d/abc/view');  // https:// added
+		await page.click('#save');
+		await page.click('label:has(input[value="history"])');
+		await page.click('label:has(input[value="detailed"])');
+		const words = page.locator('article.act a', { hasText: 'Certificate' });
+		await expect(words).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view');
+		await expect(words).toHaveAttribute('target', '_blank');
+		await page.click('label:has(input[value="table"])');
+		await expect(page.locator('.body-wrap .tools a.icon-btn')).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view');
+	});
 });

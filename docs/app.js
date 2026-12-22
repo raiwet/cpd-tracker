@@ -9,6 +9,11 @@
 	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
 	const fmt = R.fmt, plural = (n, one, many) => `${fmt(n)} ${Number(n) === 1 ? one : many}`;
 	const isLink = s => /^https?:\/\/\S+$/i.test(String(s).trim());
+	// A link as typed: drive.google.com/… gets its https://; anything that isn't a web address is dropped
+	const linkFrom = s => { s = String(s || '').trim(); if (!s) return ''; if (!/^[a-z]+:\/\//i.test(s) && /^[\w-]+(\.[\w-]+)+/.test(s)) s = 'https://' + s; return isLink(s) ? s : ''; };
+	// Where the evidence is: its own link, or evidence that is itself a link
+	const evidenceLink = e => e.link || (isLink(e.verif || '') ? String(e.verif).trim() : '');
+	const shortLink = u => u.replace(/^https?:\/\//, '').slice(0, 60);
 
 	// ── What's kept on this device ───────────────
 
@@ -240,7 +245,7 @@
 	function clearForm(keepDate) {
 		editing = null;
 		if (!keepDate) $('date').value = today();
-		for (const id of ['end', 'title', 'org', 'location', 'hours', 'verif', 'notes']) $(id).value = '';
+		for (const id of ['end', 'title', 'org', 'location', 'hours', 'verif', 'verif-link', 'notes']) $(id).value = '';
 		lat = lng = '';
 		$('locate-status').textContent = '';
 		$('kind').value = '';
@@ -254,7 +259,7 @@
 		showClear();
 	}
 	// Clear: only for a new activity started here in Log, once something's been filled in
-	const typed = () => ['end', 'title', 'org', 'location', 'hours', 'verif', 'notes'].some(id => $(id).value.trim()) || $('ethics').checked || !!document.querySelector('[name=cat]:checked');
+	const typed = () => ['end', 'title', 'org', 'location', 'hours', 'verif', 'verif-link', 'notes'].some(id => $(id).value.trim()) || $('ethics').checked || !!document.querySelector('[name=cat]:checked');
 	function showClear() { $('clear').hidden = !!editing || !!backTo || !typed(); }
 	$('view-log').addEventListener('input', () => showClear());
 	$('view-log').addEventListener('change', () => showClear());
@@ -287,7 +292,7 @@
 		document.querySelectorAll('[name=cat]').forEach(r => { r.checked = r.value === e.cat; });
 		$('kind').value = e.kind || '';
 		$('hours').value = R.carriedFor(e) ? e.credits : e.hours === '' || e.hours === undefined ? (e.cat === 'technical' && !e.kind ? e.credits || '' : '') : e.hours;
-		$('ethics').checked = !!e.ethics; $('verif').value = e.verif || ''; $('notes').value = e.notes || '';
+		$('ethics').checked = !!e.ethics; $('verif').value = e.verif || ''; $('verif-link').value = e.link || ''; $('notes').value = e.notes || '';
 		$('save').textContent = 'Save changes';
 		$('cancel').hidden = $('delete-row').hidden = false;
 		$('editing').hidden = false;
@@ -314,12 +319,12 @@
 			id: editing || uuid(), date, end, title, org: $('org').value.trim(),
 			...(() => { const place = $('location').value.trim().replace(/\s+/g, ' '); return { location: place, lat: place ? lat : '', lng: place ? lng : '' }; })(), cat, kind: cat === 'technical' ? (k ? k.id : '') : '',
 			hours: hours > 0 ? hours : '', credits: '', ethics: R.cat(cat).verifiable && $('ethics').checked,
-			verif: $('verif').value.trim(), notes: $('notes').value.trim(), logged: old ? old.logged : now, updated: now,
+			verif: $('verif').value.trim(), link: linkFrom($('verif-link').value), notes: $('notes').value.trim(), logged: old ? old.logged : now, updated: now,
 		};
 		if (cat === 'technical' && !k && old) e.credits = old.credits;  // imported, kind unknown: keep its credits
 		if (old && R.carriedFor(old)) { e.kind = old.kind; e.credits = hours > 0 ? hours : old.credits; e.hours = ''; }
 		e.credits = R.credits(e);
-		const same = (a, b) => ['date', 'end', 'title', 'org', 'location', 'lat', 'lng', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+		const same = (a, b) => ['date', 'end', 'title', 'org', 'location', 'lat', 'lng', 'cat', 'kind', 'hours', 'credits', 'ethics', 'verif', 'link', 'notes'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
 		if (old && same(old, e)) { clearForm(true); goBack(e.id); return; }  // nothing changed
 		D.entries[e.id] = e;
 		queue({ type: 'save', id: e.id });
@@ -387,7 +392,7 @@
 			const cc = R.cat(e.cat);
 			if (c === 'verifiable' && !cc.verifiable) return false;
 			if (c === 'ethics' && !e.ethics) return false;
-			if (c === 'noproof' && (!cc.verifiable || e.verif)) return false;
+			if (c === 'noproof' && (!cc.verifiable || e.verif || e.link)) return false;
 			if (c && !['verifiable', 'ethics', 'noproof'].includes(c) && e.cat !== c) return false;
 			const hay = [e.title, e.org, e.location || '', e.verif, e.notes, cc.name].join(' ').toLowerCase();
 			return words.every(w => hay.includes(w));
@@ -398,7 +403,9 @@
 		const b = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
 		b.setAttribute('aria-label', `Edit ${e.title}`);
 		b.addEventListener('click', () => edit(e.id));
-		const proof = e.verif ? el('p', { className: 'small' }, el('span', { className: 'muted', textContent: 'Evidence: ' }), isLink(e.verif) ? el('a', { href: e.verif.trim(), target: '_blank', rel: 'noopener', textContent: e.verif.trim().replace(/^https?:\/\//, '').slice(0, 60) }) : e.verif) : (c.verifiable ? el('p', { className: 'small muted', textContent: 'No evidence noted yet.' }) : null);
+		// The evidence, opening its link in a new tab when there is one
+		const url = evidenceLink(e), words = e.verif && !isLink(e.verif) ? e.verif : url ? shortLink(url) : '';
+		const proof = words ? el('p', { className: 'small' }, el('span', { className: 'muted', textContent: 'Evidence: ' }), url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: words }) : words) : (c.verifiable ? el('p', { className: 'small muted', textContent: 'No evidence noted yet.' }) : null);
 		const card = el('article', { className: 'act' },
 			el('div', { className: 'act-head' },
 				el('div', {}, el('span', { className: 'muted', textContent: niceDate(e.date) + (e.end && e.end !== e.date ? ` to ${niceDate(e.end)}` : '') }), el('span', { className: 'tag' + (c.verifiable ? ' ver' : ''), textContent: c.short }), e.ethics ? el('span', { className: 'tag eth', textContent: 'Ethics' }) : null),
@@ -456,7 +463,7 @@
 
 	const ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 	const ICON_BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
-	const noEvidence = e => R.cat(e.cat).verifiable && !String(e.verif || '').trim() && !R.carriedFor(e);
+	const noEvidence = e => R.cat(e.cat).verifiable && !String(e.verif || '').trim() && !e.link && !R.carriedFor(e);
 	const missingMark = () => { const m = el('span', { className: 'missing', textContent: '!', title: 'No evidence noted yet' }); m.setAttribute('role', 'img'); m.setAttribute('aria-label', 'No evidence noted yet'); return m; };
 	const sumTd = (key, cls) => { const td = el('td', { className: cls || '' }); td.dataset.sum = key; return td; };
 	function renderTable() {
@@ -509,9 +516,19 @@
 			el('td', { className: 'num', textContent: e.hours === '' || e.hours === undefined ? '' : fmt(e.hours) }),
 			el('td', { className: 'num credits', textContent: fmt(R.credits(e)) }),
 			c.verifiable ? el('td', { className: 'eth', textContent: e.ethics ? '\u2713' : '' }) : null,
-			el('td', { className: 'tools' }, b1, b2));
+			el('td', { className: 'tools' }, evidenceButton(e), b1, b2));
 		tr.dataset.id = e.id;
 		return tr;
+	}
+
+	// Opens the evidence in a new tab. It's a real link, so it can be right-clicked and copied too.
+	function evidenceButton(e) {
+		const url = evidenceLink(e);
+		if (!url) return el('span', { className: 'icon-gap', 'aria-hidden': 'true' });  // keeps the pencils lined up
+		const a = el('a', { className: 'icon-btn', href: url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the evidence' });
+		a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1.1 1.1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.1-1.1"/></svg>';
+		a.setAttribute('aria-label', `Open the evidence for ${e.title}`);
+		return a;
 	}
 
 	// ── Years ────────────────────────────────────
@@ -774,7 +791,7 @@
 					el('td', {}, e.title, e.org ? el('div', { className: 'p-note', textContent: e.org }) : null),
 					el('td', { textContent: R.cat(e.cat).short + (e.ethics ? ', ethics' : '') }),
 					el('td', { className: 'p-num', textContent: fmt(R.credits(e)) }),
-					el('td', { className: noEvidence(e) ? 'p-missing' : '', textContent: noEvidence(e) ? 'Not noted yet' : e.verif }))))) : el('p', { textContent: 'No verifiable activities logged this year.' }),
+					el('td', { className: noEvidence(e) ? 'p-missing' : '' }, noEvidence(e) ? 'Not noted yet' : (e.verif || ''), e.link ? el('div', { className: 'p-note' }, el('a', { href: e.link, textContent: shortLink(e.link) })) : null))))) : el('p', { textContent: 'No verifiable activities logged this year.' }),
 			missing ? el('p', { className: 'p-note', textContent: `${missing} ${missing === 1 ? 'activity has' : 'activities have'} no evidence noted. Add what it is and where it's kept in the tracker.` }) : null,
 			el('p', { className: 'p-foot' }, `Printed on ${today()}`, el('br'), 'APEGS may ask for proof of verifiable activities in a CPD audit: certificates, transcripts, attendance records or agendas.'),
 		];

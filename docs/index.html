@@ -94,6 +94,7 @@
 					<p class="hint muted">Counts toward the year's verifiable ethics hour.</p>
 				</div>
 				<div><label for="verif" id="verif-label">Evidence of completion <span class="muted" style="font-weight: 400">(certificate, transcript, agenda, or a link)</span></label><input id="verif" type="text" autocomplete="off"></div>
+				<div><label for="verif-link">Link to the evidence <span class="muted" style="font-weight: 400">(optional: where the file is kept, like Google Drive or OneDrive)</span></label><input id="verif-link" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
 				<div><label for="notes">Notes <span class="muted" style="font-weight: 400">(optional)</span></label><textarea id="notes" rows="2"></textarea></div>
 				<div class="row">
 					<button type="button" class="main" id="save">Add activity</button>
@@ -114,8 +115,8 @@
 				</div>
 				<button type="button" class="main" id="add-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add<span class="wide-only"> activity</span></span></button>
 				</div>
-				<p class="muted small" id="table-note" hidden>Laid out like APEGS's Annual Activity Tracker, in date order. The pencil changes an activity, the bin deletes it.</p>
 				</div>
+				<p class="muted small" id="table-note" hidden>Laid out like APEGS's Annual Activity Tracker, in date order. The link opens the evidence, the pencil changes an activity, the bin deletes it.</p>
 				<div id="list-box">
 					<div class="filters">
 						<div class="search-row" role="search"><input id="search" type="text" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"></div>
@@ -313,7 +314,7 @@
 					<h3>Logging</h3>
 					<p>APEGS wants the date, a clear description, the organizer, the hours and credits, and the category for each activity. A clear description says what it was: "Reading the Journal of Structural Geology", not "reading". Log it in the year it happened; split anything that runs past December 31.</p>
 					<p><b>Location</b> is optional: type a place, like Regina or Online, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town on OpenStreetMap, only when you tap it. Pinned places get a map link, and Activities search finds them.</p>
-					<p>For verifiable activities, note the evidence: what it is and where you keep it, or a link to it. You can find anything still missing evidence in Activities.</p>
+					<p>For verifiable activities, note the evidence: what it is and where you keep it. If the file is in Google Drive, OneDrive or the like, paste its share link under <b>Link to the evidence</b>: the evidence then opens in a new tab from Activities (in the Table, it's the link button beside the pencil; right-click it to copy the link). You can find anything still missing evidence in Activities.</p>
 					<p><b>The year</b> beside the tabs picks the year for the whole page: the summary beside Log, Activities and Reporting.</p>
 					<p><b>Activities</b> shows the year <b>Detailed</b> (each activity with its location, evidence and notes), or as a <b>Table</b> laid out like APEGS's Annual Activity Tracker: one table per category, with totals and a credit summary. The pencil opens an activity in the form to change it; the bin deletes it, with Undo.</p>
 					<p><b>Ethics</b>: tick it on structured ethics training, like APEGS's free ethics modules. Its hours count toward the year's ethics hour and as Formal Activity credits. The Professional Practice Exam doesn't count.</p>

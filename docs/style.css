@@ -312,11 +312,11 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .sheet-table thead th { padding: 0.35rem 0.5rem; font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
 .sheet-table .c-act { width: 40%; }
 .sheet-table .c-org { width: 24%; }
-.sheet-table .c-date { width: 7.4rem; }
+.sheet-table .c-date { width: 6.4rem; }
 .sheet-table .c-hours { width: 5.2rem; }
 .sheet-table .c-credits { width: 4.6rem; }
 .sheet-table .c-eth { width: 3.6rem; }
-.sheet-table .c-tools { width: 5.2rem; }
+.sheet-table .c-tools { width: 7.6rem; }  /* the evidence link, pencil and bin */
 .tool .sheet-table input[type="text"], .tool .sheet-table input[type="date"], .tool .sheet-table textarea { box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 0.45rem; border: 1.5px solid transparent; border-radius: 9px; background: none; font: inherit; font-size: 0.875rem; line-height: 1.35; }
 .tool .sheet-table input[type="text"], .tool .sheet-table textarea { color: var(--text); }  /* not the date: its own text stays hidden under the yyyy-mm-dd */
 .tool .sheet-table textarea { display: block; padding-top: 0.42rem; padding-bottom: 0.42rem; resize: none; overflow: hidden; overflow-wrap: anywhere; }
@@ -331,6 +331,8 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .sheet-table .eth input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); }
 .sheet-table .tools { white-space: nowrap; text-align: right; }
 .tool .sheet-table .tools .icon-btn.icon-btn { width: 36px; min-height: 36px; border-color: transparent; background: none; }
+.sheet-table .tools a.icon-btn { display: inline-flex; align-items: center; justify-content: center; vertical-align: top; color: inherit; }
+.sheet-table .tools .icon-gap { display: inline-block; width: 36px; }
 .tool .sheet-table .tools .icon-btn.icon-btn:hover { background: var(--pill-bg); }
 .sheet-table tr.adding input::placeholder { color: var(--brand); opacity: 0.8; }
 .sheet-table tr.adding td { border-bottom-style: dashed; }
@@ -417,7 +419,6 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 	.hist-top .views { flex: 1 1 auto; }
 	.tool #add-new { flex: none; padding: 0 1rem 0 0.85rem; }
 	.wide-only { display: none; }
-	.hist-head.stuck #table-note { display: none; }  /* holding at the top: just the buttons */
 }
 
 /* A verifiable activity with no evidence noted: a small red mark before its name */
