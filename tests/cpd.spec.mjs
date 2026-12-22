@@ -129,7 +129,7 @@ test.describe('CPD Tracker', () => {
 		await page.fill('#verif-link', 'drive.google.com/file/d/abc/view');  // https:// added
 		await page.click('#save');
 		await page.click('label:has(input[value="history"])');
-		await page.click('label:has(input[value="detailed"])');
+		await page.click('label:has(input[name=layout][value="list"])');
 		const words = page.locator('article.act a', { hasText: 'Certificate' });
 		await expect(words).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view');
 		await expect(words).toHaveAttribute('target', '_blank');
