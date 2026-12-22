@@ -453,9 +453,8 @@
 		renderFilters();
 		const all = matches(), shown = all.slice(0, count), out = [];
 		const searching = !!$('search').value.trim(), filtering = searching || $('filter-cat').value;
-		const widen = el('button', { type: 'button', className: 'link', textContent: allYears ? `Just ${showYear}` : 'Search every year', onclick: () => { allYears = !allYears; count = 50; renderHistory(); } });
 		const clear = el('button', { type: 'button', className: 'clear-filter', textContent: 'Clear filter', onclick: () => filterBy('', '') });
-		$('found').replaceChildren(...(filtering || allYears ? [`${all.length === 1 ? '1 activity' : all.length + ' activities'}, ${credits(R.round(all.reduce((n, e) => n + R.credits(e), 0)))}${allYears ? ', every year' : ''}. `, searching || allYears ? widen : '', filtering ? clear : ''] : []));
+		$('found').replaceChildren(...(filtering || allYears ? [`${all.length === 1 ? '1 activity' : all.length + ' activities'}, ${credits(R.round(all.reduce((n, e) => n + R.credits(e), 0)))}${allYears ? ', every year' : ''}. `, filtering ? clear : ''] : []));
 		let year = 0;
 		for (const e of shown) {
 			if (R.yearOf(e) !== year) {

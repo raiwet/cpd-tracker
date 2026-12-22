@@ -184,11 +184,11 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .tag { padding: 0.05rem 0.6rem; border: 1.5px solid color-mix(in srgb, var(--brand) 45%, var(--bg)); border-radius: 10px; font-size: 0.85rem; }
 .tag, .tag.ver, .tag.eth { border-color: transparent; background: var(--pill-bg); color: inherit; }  /* every tag alike */
 /* Organizer, place and category in Detailed: tap to show just those */
-.tool button.filter-link.filter-link { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.2em; }
-.tool button.filter-link.filter-link:hover, .tool button.filter-link.filter-link:focus { background: none; color: var(--brand); text-decoration-color: currentColor; }
+.tool button.filter-link.filter-link { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
+.tool button.filter-link.filter-link:hover, .tool button.filter-link.filter-link:focus { background: none; color: var(--brand); }
 .tool button.tag.tag { min-height: 0; padding: 0.05rem 0.6rem; border: 1.5px solid transparent; border-radius: 10px; background: var(--pill-bg); color: inherit; font: inherit; font-size: 0.85rem; font-weight: 400; cursor: pointer; }
 .tool button.tag.tag:hover { background: color-mix(in srgb, var(--brand) 18%, var(--pill-bg)); }
-.place .pin-map { text-decoration: none; }
+.tool .place a.pin-map { text-decoration: none; border: 0; box-shadow: none; background: none; }  /* the pin: no underline */
 #found:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; row-gap: 0.3rem; }
 .tool #found button.clear-filter { flex: none; min-height: 30px; margin: 0 0 0 0.3rem; padding: 0 0.85rem; font-size: 0.85rem; }
 
