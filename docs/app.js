@@ -30,17 +30,13 @@
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
 	const keepSheet = () => { try { localStorage.setItem(SHEET, JSON.stringify(C)); } catch (e) {} };
 	// Activities save one by one; claims, plans, settings and requirements are each saved as a whole
-	function queue(op, later) {
-		D.queue = D.queue.filter(o => op.id ? o.id !== op.id : o.type !== op.type);
-		D.queue.push(op);
-		if (!later) keep();
-	}
+	const queue = (op, later) => SY.queue(op, later);  // waits for the next save or sync (sync.js)
 	const list = () => Object.values(D.entries).sort((a, b) => b.date.localeCompare(a.date) || (b.updated || '').localeCompare(a.updated || ''));
 
-	// ── Syncing with the Sheet ───────────────────
+	// ── Saving and syncing ───────────────────────
+	// The shared sync.js: a Google Sheet, an Excel file or a JSON file on this computer. This says how
+	// changes become rows (toSheet) and how what comes back is merged in (apply).
 
-	let syncing = false, again = false, problem = '';
-	const connected = () => !!(C.url && C.key);
 	const cols = c => c.map(x => x[0]), formats = c => c.map(x => x[1]);
 	function toSheet(op) {
 		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: S.ACTIVITIES, headers: cols(S.COLUMNS), formats: formats(S.COLUMNS), rows: [S.row(D.entries[op.id])] };
@@ -51,35 +47,27 @@
 		if (op.type === 'reqs') return { action: 'replace', table: S.REQUIREMENTS, headers: cols(S.REQ_COLUMNS), formats: formats(S.REQ_COLUMNS), rows: S.reqRows(D.reqs) };
 	}
 
-	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
-	const reach = (url, options) => fetch(url, options).catch(() => { throw new Error(navigator.onLine ? 'unreachable' : 'offline'); });
-	async function sync() {
-		if (fileMode()) return saveFile();
-		if (!connected()) return showSync();
-		if (syncing) { again = true; return; }
-		syncing = true;
-		problem = '';
-		showSync();
-		const sent = D.queue.slice();
-		try {
-			// Every save goes in one batch, so a big import is one quick request
-			const ops = sent.map(toSheet).filter(Boolean), saves = ops.filter(o => o.action === 'save');
-			const batch = saves.length ? [Object.assign({}, saves[0], { rows: saves.flatMap(o => o.rows) })] : [];
-			const tables = [S.ACTIVITIES, S.CLAIMS, S.PLANS, S.SETTINGS, S.REQUIREMENTS];
-			const answer = await reach(C.url, { method: 'POST', body: JSON.stringify({ key: C.key, ops: batch.concat(ops.filter(o => o.action !== 'save')), pull: tables }) }).then(r => r.json());
-			if (!answer.ok) throw new Error(answer.error === 'key' ? 'key' : 'sheet: ' + answer.error);
-			D.queue = D.queue.filter(op => !sent.includes(op));
-			const t = answer.tables, waiting = type => D.queue.some(op => op.type === type);
+	// Before this used the shared layer, Excel was chosen with D.store: carry that over once
+	try { if (D.store === 'file' && !localStorage.getItem('sync-store:' + STORE)) localStorage.setItem('sync-store:' + STORE, 'file:xlsx'); } catch (e) {}
+	delete D.store;
+	const SY = ToolSync({
+		tool: STORE, name: 'CPD Tracker',
+		data: () => D, keep,
+		conn: { get: () => C },
+		toOps: toSheet,
+		pull: () => [S.ACTIVITIES, S.CLAIMS, S.PLANS, S.SETTINGS, S.REQUIREMENTS],
+		apply(tables, how) {
+			const t = tables, waiting = type => D.queue.some(op => op.type === type);
 			const fresh = S.entriesFrom(t[S.ACTIVITIES]);
 			for (const op of D.queue) {
 				if (op.type === 'save' && D.entries[op.id]) fresh[op.id] = D.entries[op.id];
 				if (op.type === 'delete') delete fresh[op.id];
 			}
 			// After saving to an Excel file, or a new connection: anything newer here goes up, nothing is lost
-			const merging = D.mergeNext;
+			const merging = how.merging;
 			if (merging) {
-				for (const e of Object.values(D.entries)) if (!fresh[e.id] || (e.updated || '') > (fresh[e.id].updated || '')) { fresh[e.id] = e; queue({ type: 'save', id: e.id }, true); again = true; }
-				for (const [id, when] of Object.entries(D.deleted)) if (fresh[id] && when > (fresh[id].updated || '')) { delete fresh[id]; queue({ type: 'delete', id }, true); again = true; }
+				for (const e of Object.values(D.entries)) if (!fresh[e.id] || (e.updated || '') > (fresh[e.id].updated || '')) { fresh[e.id] = e; queue({ type: 'save', id: e.id }, true); }
+				for (const [id, when] of Object.entries(D.deleted)) if (fresh[id] && when > (fresh[id].updated || '')) { delete fresh[id]; queue({ type: 'delete', id }, true); }
 			}
 			D.entries = fresh;
 			// A new Sheet gets what's on this device; otherwise the Sheet's copy wins
@@ -93,171 +81,39 @@
 						const newer = key === 'plans' ? !got[k] || (v.updated || '') > (got[k].updated || '') : key === 'settings' ? !got[k] && v : !(k in got);
 						if (newer) { got[k] = v; more = true; }
 					}
-					if (more) { queue({ type }, true); again = true; }
+					if (more) queue({ type }, true);
 				}
 				if (got) D[key] = got;
-				else if (Object.keys(D[key]).length) { queue({ type }, true); again = true; }
+				else if (Object.keys(D[key]).length) queue({ type }, true);
 			};
 			take('claims', S.CLAIMS, S.claimsFrom, 'claims');
 			take('plans', S.PLANS, S.plansFrom, 'plans');
 			take('settings', S.SETTINGS, S.settingsFrom, 'settings');
 			take('reqs', S.REQUIREMENTS, S.reqsFrom, 'reqs');
-			D.lastSync = Date.now();
-			D.mergeNext = false;
-			keep();
-			renderAll();
-		} catch (err) {
-			problem = err instanceof SyntaxError ? 'not data' : err.message || 'something went wrong';  // SyntaxError: a web page came back, not data
-			if (!['key', 'offline', 'unreachable', 'not data'].includes(problem)) console.error(err);
-		} finally {
-			syncing = false;
-			showSync();
-			if (again) { again = false; sync(); }
-		}
-	}
-
-	function showSync() {
-		if (window.Safety) Safety.report({ connected: connected() || (fileMode() && !!fileHandle && fileState === 'saved'), waiting: fileMode() ? 0 : D.queue.length, problem: fileMode() ? '' : problem, retry: sync });  // warns at the top if changes are stuck
-		const waiting = D.queue.length, changes = waiting === 1 ? '1 change' : `${waiting} changes`;
-		let text;
-		$('file-allow').hidden = !(fileMode() && fileState === 'allow');
-		if (fileMode()) {
-			const name = fileHandle ? fileHandle.name : '';
-			text = !X.can() ? 'Saving to a file needs Chrome or Edge on a computer. Saved on this device only.'
-				: !fileHandle ? 'Saved on this device only. Pick the Excel file to save to in Settings.'
-				: fileState === 'allow' ? `To keep saving to ${name}, tap Allow.`
-				: fileState === 'saving' ? 'Saving…'
-				: fileState === 'failed' ? `Couldn\u2019t save to ${name}. If it\u2019s open in Excel, close it; it\u2019ll try again.`
-				: fileState === 'other' ? `${name} isn\u2019t a file this tracker saved, so it was left alone. Pick another in Settings.`
-				: `Saved to ${name}.`;
-			$('sync').textContent = text;
-			showFile();
-			showNudge();
-			return;
-		}
-		if (!connected()) text = 'Saved on this device only. Turn on sync in Settings.';
-		else if (syncing) text = 'Syncing…';
-		else if (problem === 'key') text = 'Not syncing: the key is wrong. Check it in Settings.';
-		else if (problem === 'not data') text = 'Not syncing: the address sent back a web page, not data. Check that it ends in /exec and the script is deployed with access for Anyone.';
-		else if (problem === 'unreachable') text = 'Couldn\u2019t sync. Check the address in Settings, and that the script is deployed with access for Anyone.';
-		else if (problem === 'offline') text = waiting ? `Offline. ${changes} will sync when you're back online.` : 'Offline. Showing what\u2019s on this device.';
-		else if (problem) text = `Couldn't sync: ${problem}.`;
-		else text = waiting ? `${changes} waiting to sync.` : 'Synced.';
-		$('sync').textContent = text;
-		showNudge();
-	}
-
-	// ── Saving to an Excel file on this computer ─
-	// The file is written after every change and read back (and merged) when the tracker opens.
-	// The browser asks once per visit before a page may change a file, so you may need to tap Allow.
-
-	let fileHandle = null, fileState = '', fileSaving = false, fileAgain = false, fileSeen = null;  // fileSeen: when the file last changed, as we last read or wrote it
-	D.store = D.store || 'sheet';
-	const fileMode = () => D.store === 'file';
-	async function permitted(ask) {
-		if (!fileHandle) return false;
-		const how = { mode: 'readwrite' };
-		try {
-			if (await fileHandle.queryPermission(how) === 'granted') return true;
-			return ask && await fileHandle.requestPermission(how) === 'granted';
-		} catch (e) { return false; }
-	}
-	async function saveFile() {
-		if (!fileHandle) return showSync();
-		if (fileSaving) { fileAgain = true; return; }
-		if (!(await permitted(false))) { fileState = 'allow'; return showSync(); }
-		fileSaving = true;
-		fileState = 'saving';
-		showSync();
-		try {
-			// Changed since we last saw it (another computer, or a copy put back): bring that in first
-			const f = await fileHandle.getFile();
-			if (f.size && f.lastModified !== fileSeen && await readFile() === 'other') { fileState = 'other'; return; }
-			const w = await fileHandle.createWritable();
-			await w.write(X.fromData(D));
-			await w.close();
-			fileSeen = (await fileHandle.getFile()).lastModified;
-			D.queue = [];
-			keep();
-			fileState = 'saved';
-		} catch (err) {
-			fileState = 'failed';
-			setTimeout(() => { if (fileMode() && fileState === 'failed') saveFile(); }, 30000);  // try again, in case it was open in Excel
-		} finally {
-			fileSaving = false;
-			showSync();
-			if (fileAgain) { fileAgain = false; saveFile(); }
-		}
-	}
-	// What's in the file, merged in: the newer of each thing wins. 'other' if it's not a CPD Tracker file.
-	async function readFile() {
-		const f = await fileHandle.getFile();
-		if (!f.size) return '';
-		let b = null;
-		try { b = X.toBackup(await S.readXlsx(await f.arrayBuffer())); } catch (e) {}
-		if (!b) return 'other';
-		fileSeen = f.lastModified;
-		const m = planMerge(b), text = mergeText(m);
-		if (text) { applyMerge(m); keep(); renderAll(); say(`Brought in from ${f.name}: ${text}.`); }
-		return text;
-	}
-	async function startFile() {
-		if (!X.can()) return showSync();
-		try { fileHandle = await X.recall(); } catch (e) { fileHandle = null; }
-		if (!fileHandle) return showSync();
-		if (await permitted(false)) { await readFile().catch(() => {}); saveFile(); } else { fileState = 'allow'; showSync(); }
-	}
-	$('file-allow').addEventListener('click', async () => {
-		if (!(await permitted(true))) return;
-		await readFile().catch(() => {});
-		saveFile();
+		},
+		// A new place gets what's on this device, and anything newer on either side is kept
+		onSwitch: () => { D.mergeNext = true; keep(); },
+		render: () => renderAll(),
+		shown: () => showNudge(),
+		formats: {
+			// Excel saves everything at once: before each save it reads the file and merges in what's newer
+			xlsx: {
+				label: 'Excel', what: 'Excel workbook', ext: '.xlsx', type: X.TYPE,
+				about: 'An Excel file on this computer, for when Google is blocked. It\u2019s saved after every change, with every year in it and the same tabs as the Google Sheet. Before each save the tracker reads the file and keeps anything in it, so earlier years are never lost. To move it to your Google Sheet, import this file on a computer that saves to the Sheet.',
+				read: async buf => X.toBackup(await S.readXlsx(buf)),
+				merge(b, name) {
+					const m = planMerge(b), text = mergeText(m);
+					if (text) { applyMerge(m); keep(); renderAll(); say(`Brought in from ${name}: ${text}.`); }
+				},
+				write: () => X.fromData(D),
+			},
+			json: { label: 'JSON file' },
+		},
+		recallFile: f => f === 'xlsx' ? X.recall() : null,  // the Excel file chosen before
 	});
-	async function useFile(handle, existing) {
-		fileHandle = handle;
-		fileSeen = null;
-		if (!(await permitted(true))) { fileState = 'allow'; showFile('The browser didn\u2019t allow changing that file.'); return showSync(); }
-		// Always read it first: a tracker file you saved over keeps everything in it
-		let got;
-		try { got = await readFile(); } catch (e) { got = 'other'; }
-		if (got === 'other') {
-			if (existing) { fileHandle = null; showFile('That isn\u2019t a file this tracker saved. Pick one it made, or make a new one.'); return showSync(); }
-			try { fileSeen = (await handle.getFile()).lastModified; } catch (e) {}  // you chose to replace it
-		}
-		await X.remember(handle);
-		D.store = 'file';
-		keep();
-		await saveFile();
-		showFile(`Saving to ${handle.name}.`);
-	}
-	const xlsxType = [{ description: 'Excel workbook', accept: { [X.TYPE]: ['.xlsx'] } }];
-	$('file-new').addEventListener('click', async () => {
-		let h;
-		try { h = await showSaveFilePicker({ suggestedName: 'cpd-tracker.xlsx', types: xlsxType }); } catch (e) { return; }  // cancelled
-		useFile(h, false);
-	});
-	$('file-open').addEventListener('click', async () => {
-		let h;
-		try { [h] = await showOpenFilePicker({ types: xlsxType }); } catch (e) { return; }
-		useFile(h, true);
-	});
-	document.querySelectorAll('[name=store]').forEach(r => r.addEventListener('change', () => {
-		if (D.store === 'file' && r.value === 'sheet') D.mergeNext = true;
-		D.store = r.value;
-		keep();
-		showFile();
-		if (fileMode()) startFile(); else { fileState = ''; sync(); }
-		showSync();
-	}));
-	function showFile(message) {
-		document.querySelectorAll('[name=store]').forEach(r => { r.checked = r.value === D.store; });
-		$('file-box').hidden = !fileMode();
-		$('sheet-box').hidden = fileMode();
-		const ok = fileMode() && fileHandle && fileState === 'saved';
-		$('file-state').className = 'sheet-state' + (ok ? ' on' : '');
-		$('file-state-text').textContent = !X.can() ? 'Needs Chrome or Edge on a computer' : fileHandle ? (ok ? `Saving to ${fileHandle.name}` : fileHandle.name) : 'No file chosen';
-		$('file-new').disabled = $('file-open').disabled = !X.can();
-		if (message !== undefined) $('file-status').textContent = message;
-	}
+	const connected = () => SY.connected();  // to a Sheet, or a file
+	const sync = () => SY.run();
+	const showSync = () => SY.show();
 
 	// ── Working out each year ────────────────────
 
@@ -925,7 +781,7 @@
 	// Closing it hides it until the page is opened again
 	let nudgeClosed = false;
 	function showNudge() {
-		$('nudge').hidden = connected() || fileMode() || nudgeClosed;
+		$('nudge').hidden = connected() || SY.kind() === 'file' || nudgeClosed;
 	}
 	$('nudge-close').addEventListener('click', () => {
 		nudgeClosed = true;
@@ -976,7 +832,6 @@
 	});
 	$('open-guide').addEventListener('click', () => $('guide').showModal());
 	$('open-settings').addEventListener('click', () => {
-		showFile();
 		fillConnection();
 		$('settings').showModal();
 	});
@@ -1097,14 +952,14 @@
 
 	let editingSheet = false;
 	function showConnection(message) {
-		const on = connected(), locked = on && !editingSheet;
+		const on = SY.sheetOn(), locked = on && !editingSheet;  // the Sheet itself, whichever place is chosen
 		for (const id of ['url', 'key']) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
 		$('connect').disabled = locked;
 		$('edit-sheet').disabled = !on;
 		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
 		$('disconnect').hidden = !(on && editingSheet);
-		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && problem && problem !== 'offline' ? ' trouble' : '');
-		$('sheet-state-text').textContent = !on ? 'Not connected' : problem === 'key' ? 'Key not accepted' : problem && problem !== 'offline' ? 'Connected, but not syncing' : problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
+		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && SY.problem && SY.problem !== 'offline' ? ' trouble' : '');
+		$('sheet-state-text').textContent = !on ? 'Not connected' : SY.problem === 'key' ? 'Key not accepted' : SY.problem && SY.problem !== 'offline' ? 'Connected, but not syncing' : SY.problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
 		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
 	}
 	function fillConnection() {
@@ -1135,12 +990,12 @@
 		editingSheet = false;
 		showConnection('Connecting…');
 		await sync();
-		showConnection(problem ? $('sync').textContent : 'Connected. Your CPD log is syncing.');
+		showConnection(SY.problem ? $('sync').textContent : 'Connected. Your CPD log is syncing.');
 	});
 	$('disconnect').addEventListener('click', () => {
 		C = { url: '', key: '' };
 		keepSheet();
-		problem = '';
+		SY.problem = '';
 		fillConnection();
 		showConnection('Sync is off on this device. Your log stays here, and in what was already synced.');
 		showSync();
@@ -1423,7 +1278,7 @@
 	clearForm();
 	showView();  // the tab you were on, if the page was refreshed
 	showSync();
-	if (fileMode()) startFile(); else sync();
+	sync();
 	addEventListener('online', sync);
 	document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - D.lastSync > 60000) sync(); });
 })();

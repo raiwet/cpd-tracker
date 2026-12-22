@@ -1,5 +1,5 @@
 // The CPD Tracker's tests: the checks every tracker shares, then its own
-import { test, expect, trackerTests, stored } from '../.site/tests/kit/common.mjs';
+import { test, expect, trackerTests, stored, PICKERS, saveTo, fileBytes, putFile } from '../.site/tests/kit/common.mjs';
 
 async function add(page, title, { date, cat = 0, hours = 2, ethics = false } = {}) {
 	await page.click('label:has(input[value="log"])');
@@ -94,5 +94,28 @@ test.describe('CPD Tracker', () => {
 		await page.click('label:has(input[value="years"])');
 		await page.click('#print');
 		await expect(page.locator('#print-sheet')).toContainText('Printed course');
+	});
+
+	test('saves to an Excel file, which another computer can use', async ({ page, device }) => {
+		await page.context().addInitScript(PICKERS);
+		await page.goto('./');
+		await saveTo(page, 'file:xlsx', 'new');
+		await add(page, 'Excel course');
+		await expect(page.locator('#sync')).toContainText('Saved to cpd-tracker.xlsx');
+		const file = await fileBytes(page);
+		expect(Buffer.from(file.data).subarray(0, 2).toString()).toBe('PK');  // a real .xlsx (a zip)
+		const other = await device();
+		await other.context().addInitScript(PICKERS);
+		await other.goto('./');
+		await putFile(other, file);
+		await saveTo(other, 'file:xlsx', 'open');
+		await expect.poll(() => titles(other)).toContain('Excel course');
+	});
+
+	test('Excel chosen before the update stays chosen', async ({ page }) => {
+		await page.addInitScript(() => { if (!localStorage.getItem('cpd-tracker')) localStorage.setItem('cpd-tracker', JSON.stringify({ entries: {}, queue: [], store: 'file' })); });
+		await page.goto('./');
+		await page.click('#open-settings');
+		await expect(page.locator('input[name=sync-store][value="file:xlsx"]')).toBeChecked();
 	});
 });

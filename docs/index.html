@@ -58,7 +58,6 @@
 			</div>
 			<div class="bar">
 				<p class="sync muted" id="sync" role="status"></p>
-				<button type="button" id="file-allow" hidden>Allow</button>
 			</div>
 
 			<!-- ── Log an activity ─────────────────── -->
@@ -170,19 +169,6 @@
 				<div class="dialog-body">
 					<section class="part">
 					<h3 style="margin-top: 0">Saving</h3>
-					<p class="muted">Everything saves on this device as you go. Choose where else it goes.</p>
-					<div class="choices views two-way" id="store" role="radiogroup" aria-label="Save to">
-						<label><input type="radio" name="store" value="sheet"><span>Google Sheet</span></label>
-						<label><input type="radio" name="store" value="file"><span>Excel</span></label>
-					</div>
-					<div id="file-box" hidden>
-						<p class="sheet-state" id="file-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="file-state-text"></span></p>
-						<p class="muted">An Excel file on this computer, for when Google is blocked. It's saved after every change, with every year in it and the same tabs as the Google Sheet. Before each save the tracker reads the file and keeps anything in it, so earlier years are never lost. Keep it anywhere on this computer or a network drive.</p>
-						<p class="muted">To move it to your Google Sheet, import this file on a computer that saves to the Sheet.</p>
-						<div class="row"><button type="button" class="main" id="file-new">Make a new file</button><button type="button" id="file-open">Use an existing one</button></div>
-						<p class="muted" id="file-status" role="status"></p>
-					</div>
-					<div id="sheet-box">
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
 					<p class="muted">Keeps your log on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
 					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -190,7 +176,6 @@
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
-					</div>
 					</section>
 					<section class="part">
 					<h3>Import</h3>
@@ -302,8 +287,9 @@
 					</ol>
 					</section>
 					<section class="part">
-					<h3>Saving to an Excel file instead</h3>
-					<p>If a computer can't reach Google (a work network that blocks it), it can save to an Excel file on that computer instead. In Settings, under Saving, choose <b>Excel</b>, then <b>Make a new file</b> (or <b>Use an existing one</b> the tracker made before).</p>
+					<h3 id="guide-file">Saving to a file instead</h3>
+					<p>If a computer can't reach Google (a work network that blocks it), it can save to a file on that computer instead. In Settings, under Saving, choose <b>Excel</b> or <b>JSON file</b>, then <b>Make a new file</b> (or <b>Use an existing one</b> the tracker made before).</p>
+					<p><b>Excel</b> is laid out to read in Excel. <b>JSON file</b> is plain text with the same tables as the Sheet; kept in a Koofr, OneDrive or Google Drive folder, it reaches your other computers too, and each one keeps what the others added. Everything below applies to both, except the parts about Excel.</p>
 					<ul>
 						<li>The file is updated after every change, with every year in it and the same tabs as the Google Sheet. It's read back each time you open the tracker.</li>
 						<li>Earlier years are safe: before each save the tracker reads the file and keeps anything in it that it doesn't have. Something only goes if you delete it in the tracker.</li>
@@ -430,6 +416,7 @@
 		<script src="sheet.js"></script>
 		<script src="workbook.js"></script>  <!-- saving to an Excel file on this computer -->
 
+		<script src="/assets/tools/2026-12/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
 		<script src="app.js"></script>
 	</body>
 </html>
