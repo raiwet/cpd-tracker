@@ -131,7 +131,7 @@
 		const joined = /^\d{4}/.test(D.settings.joined || '') ? Number(D.settings.joined.slice(0, 4)) : 0;
 		return Math.min(joined || thisYear(), ...ys, thisYear());
 	};
-	const lastYear = () => Math.max(thisYear(), ...Object.values(D.entries).map(R.yearOf));
+	const lastYear = () => Math.max(thisYear() + 1, ...Object.values(D.entries).map(R.yearOf));  // next year is always there, to plan ahead
 	const ledger = () => R.ledger(Object.values(D.entries), D.settings, D.reqs, D.claims, lastYear());
 
 	// ── Views ────────────────────────────────────
@@ -567,8 +567,8 @@
 		const all = ledger(), L = all[showYear], box = $('year-body');
 		const change = adjustButton();
 		if (!L || !L.req.member) { $('print-home').append($('print')); box.replaceChildren(el('p', { className: 'muted' }, L ? L.req.why + ' Nothing is needed this year.' : 'Nothing for this year.'), change); return; }
-		const past = showYear < thisYear(), allMet = Object.values(L.met).every(Boolean);
-		const status = allMet ? 'Requirements met' : L.old && !L.recorded ? 'Nothing recorded yet' : past ? 'Requirements not met' : 'In progress';
+		const past = showYear < thisYear(), ahead = showYear > thisYear(), allMet = Object.values(L.met).every(Boolean);
+		const status = allMet ? 'Requirements met' : ahead ? `Starts January 1, ${showYear}` : L.old && !L.recorded ? 'Nothing recorded yet' : past ? 'Requirements not met' : 'In progress';
 		const part = (cls, ...kids) => el('div', { className: cls }, ...kids.filter(Boolean));
 		box.replaceChildren(el('div', { className: 'year-grid' },
 			el('div', { className: 'yg-full year-head' }, el('h2', { textContent: String(showYear) }), el('span', { className: 'status' + (allMet ? ' ok' : L.old && !L.recorded ? '' : past ? ' bad' : ''), textContent: status })),

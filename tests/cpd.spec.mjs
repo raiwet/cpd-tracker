@@ -153,4 +153,13 @@ test.describe('CPD Tracker', () => {
 		await page.locator('article.act button.tag', { hasText: 'Informal' }).first().click();
 		await expect(page.locator('article.act')).toHaveCount(1);
 	});
+
+	test('next year can be opened to plan ahead', async ({ page }) => {
+		const next = String(new Date().getFullYear() + 1);
+		await page.goto('./');
+		await page.click('label:has(input[value="years"])');
+		await page.selectOption('#year', next);
+		await expect(page.locator('.status')).toContainText(`Starts January 1, ${next}`);
+		await expect(page.locator('#plan-area')).toBeVisible();  // the plan can be started
+	});
 });
