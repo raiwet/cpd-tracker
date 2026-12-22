@@ -195,6 +195,11 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .card > * + * { margin-top: 0.7rem; }
 .card h3 { margin: 0; font-size: 1.15rem; }
 .table-wrap { overflow-x: auto; }
+/* The table view: each table's title and headings hold under the tabs while it scrolls by (pin.js) */
+.tool .tsec-head.pin { margin: -0.35rem -25px 0; padding: 0.35rem 25px 0; }
+.tsec-head > .head-wrap { margin-top: 1rem; scrollbar-width: none; }
+.tsec-head > .head-wrap::-webkit-scrollbar { display: none; }
+.tool .tsec > .body-wrap { margin-top: 0; }
 @media (max-width: 959px) { .table-wrap { margin-left: -25px; margin-right: -25px; padding: 0 25px; } }  /* scrolls right to the screen edges */
 .grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .grid th, .grid td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--pill-bg); text-align: right; }

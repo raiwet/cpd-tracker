@@ -472,13 +472,20 @@
 		const out = R.CATS.map(c => {
 			const rows = items.filter(e => e.cat === c.id), ver = c.verifiable;
 			const heads = ['Activity', 'Organizer', 'Date', 'Hours', 'Credits'].concat(ver ? ['Ethics'] : [], ['']);
+			const cols = () => el('colgroup', {}, ...['act', 'org', 'date', 'hours', 'credits'].concat(ver ? ['eth'] : [], ['tools']).map(k => el('col', { className: 'c-' + k })));
+			// The title and column headings hold at the top while this table scrolls by (pin.js). They're a
+			// table of their own with the same columns, scrolling sideways in step with the rows.
+			const headWrap = el('div', { className: 'table-wrap head-wrap' }, el('table', { className: 'sheet-table' + (ver ? ' ver' : '') }, cols(),
+				el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { scope: 'col', className: i === 3 || i === 4 ? 'num' : '', textContent: h }))))));
+			const bodyWrap = el('div', { className: 'table-wrap body-wrap' }, el('table', { className: 'sheet-table' + (ver ? ' ver' : '') }, cols(),
+				el('tbody', {}, ...(rows.length ? rows.map(e => tableRow(c, e)) : [el('tr', {}, el('td', { className: 'muted', colSpan: heads.length, textContent: 'None.' }))]),
+					el('tr', { className: 'total' }, el('th', { scope: 'row', colSpan: 3, textContent: `Total, ${c.short.toLowerCase()}` }), el('td', { className: 'num', textContent: n(c.id + ':hours') }), el('td', { className: 'num', textContent: n(c.id + ':credits') }), el('td', { colSpan: ver ? 2 : 1 })))));
+			const follow = (from, to) => from.addEventListener('scroll', () => { if (to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft; }, { passive: true });
+			follow(bodyWrap, headWrap);
+			follow(headWrap, bodyWrap);
 			return el('section', { className: 'tsec' },
-				el('h3', {}, c.name, el('span', { className: 'muted', textContent: ver ? ' verifiable' : ' non-verifiable' })),
-				el('div', { className: 'table-wrap' }, el('table', { className: 'sheet-table' + (ver ? ' ver' : '') },
-					el('colgroup', {}, ...['act', 'org', 'date', 'hours', 'credits'].concat(ver ? ['eth'] : [], ['tools']).map(k => el('col', { className: 'c-' + k }))),
-					el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { scope: 'col', className: i === 3 || i === 4 ? 'num' : '', textContent: h })))),
-					el('tbody', {}, ...(rows.length ? rows.map(e => tableRow(c, e)) : [el('tr', {}, el('td', { className: 'muted', colSpan: heads.length, textContent: 'None.' }))]),
-						el('tr', { className: 'total' }, el('th', { scope: 'row', colSpan: 3, textContent: `Total, ${c.short.toLowerCase()}` }), el('td', { className: 'num', textContent: n(c.id + ':hours') }), el('td', { className: 'num', textContent: n(c.id + ':credits') }), el('td', { colSpan: ver ? 2 : 1 }))))));
+				el('div', { className: 'tsec-head pin pin-3' }, el('h3', {}, c.name, el('span', { className: 'muted', textContent: ver ? ' verifiable' : ' non-verifiable' })), headWrap),
+				bodyWrap);
 		});
 		const sumRow = (label, k, total) => el('tr', { className: total ? 'total' : '' }, el('th', { scope: 'row', textContent: label }), el('td', { textContent: n(k + ':count') }), el('td', { textContent: n(k + (k === 'eth' ? ':hours' : ':credits')) }));
 		out.push(el('section', { className: 'tsec' }, el('h3', { textContent: `Credit summary, ${y}` }),
