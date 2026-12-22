@@ -108,7 +108,7 @@
 			// Excel saves everything at once: before each save it reads the file and merges in what's newer
 			xlsx: {
 				label: 'Excel', what: 'Excel workbook', ext: '.xlsx', type: X.TYPE,
-				about: 'An Excel file on this computer, for when Google is blocked. It\u2019s saved after every change, with every year in it and the same tabs as the Google Sheet. Before each save the tracker reads the file and keeps anything in it, so earlier years are never lost. To move it to your Google Sheet, import this file on a computer that saves to the Sheet.',
+				about: 'Saved after every change, with every year in it and the same tabs as the Google Sheet. Before each save the tracker reads the file and keeps anything in it, so earlier years are never lost. To move it to your Google Sheet, import this file on a computer that saves to the Sheet.',
 				read: async buf => X.toBackup(await S.readXlsx(buf)),
 				merge(b, name) {
 					const m = planMerge(b), text = mergeText(m);
