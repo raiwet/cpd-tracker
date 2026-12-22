@@ -22,7 +22,7 @@
 	.views { display: inline-grid; grid-template-columns: repeat(3, 8.5rem); }
 	.side-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
 	.side-split > * { grid-column: 1; }
-	.side-split > .side { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 1.5rem; margin-top: 0 !important; }
+	.side-split > .side { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: calc(var(--pin-h, 0px) + 1rem); margin-top: 0 !important; }  /* holds under the pinned tabs */
 	.side-split:not(:has(> .side:not([hidden]):not(:empty))) { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
 	.side-split > .side:empty { display: none; }  /* nothing beside it: keep the form a comfortable width */
 	dialog { width: min(48rem, calc(100% - 3rem)); }
@@ -354,7 +354,7 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 #print svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 960px) {
 	.year-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); column-gap: 3rem; }
-	.plan-side { position: sticky; top: 1.5rem; padding-top: 2.4rem; }  /* beside the plan, level with its first box */
+	.plan-side { position: sticky; top: calc(var(--pin-h, 0px) + 1rem); padding-top: 2.4rem; }  /* beside the plan, level with its first box */
 }
 
 /* One year's requirements */

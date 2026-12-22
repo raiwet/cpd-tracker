@@ -21,10 +21,11 @@ const S = (function () {
 	};
 
 	// A table from the Sheet as objects, by column name
+	const KNOWN = [...new Set([COLUMNS, CLAIM_COLUMNS, PLAN_COLUMNS, SETTING_COLUMNS, REQ_COLUMNS].flat().map(c => c[0]))];
 	function objects(table) {
 		if (!table || !table.rows) return [];
 		return table.rows.map(r => {
-			const o = {};
+			const o = Object.fromEntries(KNOWN.map(h => [h, '']));  // a column the file doesn't have yet reads as empty
 			table.headers.forEach((h, i) => { o[h] = r[i] === null || r[i] === undefined ? '' : String(r[i]); });
 			return o;
 		});
