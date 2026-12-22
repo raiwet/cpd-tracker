@@ -15,6 +15,11 @@
 	let D;
 	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
 	D = Object.assign({ entries: {}, claims: {}, plans: {}, settings: {}, reqs: {}, queue: [], lastSync: 0 }, D || {});
+	// What's saved has a version. When its shape changes, raise DATA_VERSION and upgrade older
+	// data here, one version at a time (if (D.v < 2) { …; D.v = 2; }), so nothing saved is lost.
+	const DATA_VERSION = 1;
+	if (!(D.v >= 1)) D.v = 1;  // saved before versions were added
+	if (D.v > DATA_VERSION) console.warn('Saved by a newer version of this tool; it may not all show here.');
 	// When settings, each year's claim and requirements last changed, and activities deleted:
 	// a full backup carries these, so the newer of two computers' versions wins
 	D.stamps = Object.assign({ settings: '', claims: {}, reqs: {} }, D.stamps || {});

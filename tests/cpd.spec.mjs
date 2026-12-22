@@ -1,0 +1,98 @@
+// The CPD Tracker's tests: the checks every tracker shares, then its own
+import { test, expect, trackerTests, stored } from '../.site/tests/kit/common.mjs';
+
+async function add(page, title, { date, cat = 0, hours = 2, ethics = false } = {}) {
+	await page.click('label:has(input[value="log"])');
+	if (date) await page.fill('#date', date);
+	await page.fill('#title', title);
+	await page.evaluate(i => { const r = document.querySelectorAll('[name=cat]')[i]; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }, cat);
+	await page.fill('#hours', String(hours));
+	if (ethics) await page.check('#ethics', { force: true });
+	await page.click('#save');
+	await expect(page.locator('#toast-text')).toContainText(/Added|Changes saved/);
+}
+const titles = async page => Object.values((await stored(page, 'cpd-tracker'))?.entries || {}).map(e => e.title);
+
+trackerTests({ name: 'CPD Tracker', store: 'cpd-tracker', tab: 'Activities', backup: 'own', add, labels: titles });
+
+test.describe('CPD Tracker', () => {
+	test('a full backup merges into another device', async ({ page, device }) => {
+		await page.goto('./');
+		await add(page, 'Ethics module', { ethics: true });
+		await page.click('#open-settings');
+		const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-all')]);
+		const other = await device();
+		await other.goto('./');
+		await other.click('#open-settings');
+		const file = test.info().outputPath(dl.suggestedFilename());  // keeps its name: the tracker goes by .json
+		await dl.saveAs(file);
+		await other.setInputFiles('#import-file', file);
+		await other.click('#import-go');
+		await expect.poll(() => titles(other)).toContain('Ethics module');
+	});
+
+	test('the first year is prorated from the date joined', async ({ page }) => {
+		await page.goto('./');
+		await page.click('#open-user');
+		await page.fill('#set-joined', '2021-09-14');
+		await page.click('#save-details');
+		await expect(page.locator('#details-status')).toContainText('In 2021 you needed 27 credits');
+	});
+
+	test('years before 2024 record what was reported', async ({ page }) => {
+		await page.goto('./');
+		await page.click('#open-user');
+		await page.fill('#set-joined', '2021-09-14');
+		await page.click('#save-details');
+		await page.click('#user [data-close]');
+		await page.click('label:has(input[value="years"])');
+		await page.selectOption('#year', '2021');
+		const box = page.locator('.reported .claim-input');
+		await box.nth(0).fill('20');  // Professional Practice, Formal and Informal: 3 categories
+		await box.nth(1).fill('7');
+		await box.nth(2).fill('5');
+		await page.click('.reported tbody th label');
+		await page.click('text=Save as reported');
+		await expect(page.locator('.status')).toContainText('Requirements met');
+	});
+
+	test('a 2024+ year can be entered by hand, with the ethics hour', async ({ page }) => {
+		await page.goto('./');
+		await page.click('#open-user');
+		await page.fill('#set-joined', '2021-09-14');  // so 2025 is in the year list
+		await page.click('#save-details');
+		await page.click('#user [data-close]');
+		await page.click('label:has(input[value="years"])');
+		await page.selectOption('#year', '2025');
+		await page.click('text=Enter manually');
+		await page.fill('input[aria-label="Formal from 2025"]', '15');
+		await page.fill('input[aria-label="Informal from 2025"]', '20');
+		await page.check('#claim-ethics', { force: true });
+		await page.click('text=Save claim');
+		await expect(page.locator('.status')).toContainText('Requirements met');
+	});
+
+	test('deleting asks first, and can be undone', async ({ page }) => {
+		await page.goto('./');
+		await add(page, 'Delete me');
+		await page.click('label:has(input[value="history"])');
+		await page.click('label:has(input[value="table"])');
+		await page.locator('tr[data-id] .tools button').nth(1).click();
+		await page.click('#del-cancel');
+		expect(await titles(page)).toContain('Delete me');
+		await page.locator('tr[data-id] .tools button').nth(1).click();
+		await page.click('#del-go');
+		await expect.poll(() => titles(page)).not.toContain('Delete me');
+		await page.click('#toast-undo');
+		await expect.poll(() => titles(page)).toContain('Delete me');
+	});
+
+	test('the printout has the year\u2019s activities', async ({ page }) => {
+		await page.addInitScript(() => { window.print = () => {}; });
+		await page.goto('./');
+		await add(page, 'Printed course');
+		await page.click('label:has(input[value="years"])');
+		await page.click('#print');
+		await expect(page.locator('#print-sheet')).toContainText('Printed course');
+	});
+});
