@@ -183,6 +183,14 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .notes { white-space: pre-wrap; }
 .tag { padding: 0.05rem 0.6rem; border: 1.5px solid color-mix(in srgb, var(--brand) 45%, var(--bg)); border-radius: 10px; font-size: 0.85rem; }
 .tag, .tag.ver, .tag.eth { border-color: transparent; background: var(--pill-bg); color: inherit; }  /* every tag alike */
+/* Organizer, place and category in Detailed: tap to show just those */
+.tool button.filter-link.filter-link { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.2em; }
+.tool button.filter-link.filter-link:hover, .tool button.filter-link.filter-link:focus { background: none; color: var(--brand); text-decoration-color: currentColor; }
+.tool button.tag.tag { min-height: 0; padding: 0.05rem 0.6rem; border: 1.5px solid transparent; border-radius: 10px; background: var(--pill-bg); color: inherit; font: inherit; font-size: 0.85rem; font-weight: 400; cursor: pointer; }
+.tool button.tag.tag:hover { background: color-mix(in srgb, var(--brand) 18%, var(--pill-bg)); }
+.place .pin-map { text-decoration: none; }
+#found:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; row-gap: 0.3rem; }
+.tool #found button.clear-filter { flex: none; min-height: 30px; margin: 0 0 0 0.3rem; padding: 0 0.85rem; font-size: 0.85rem; }
 
 /* Years */
 .years-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -375,8 +383,8 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .status::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; }
 .status.ok { color: var(--brand); }
 .status.ok::before { content: "\2713"; width: auto; height: auto; border: 0; border-radius: 0; font-weight: 700; }
-.status.bad { color: var(--text); }
-.status.bad::before { content: "!"; width: 1.1rem; height: 1.1rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 0; background: var(--text); color: var(--bg); font-size: 0.75rem; font-weight: 800; }
+.status.bad { color: var(--danger); }  /* the same red as missing evidence */
+.status.bad::before { content: "!"; width: 1.1rem; height: 1.1rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 0; background: var(--danger); color: var(--danger-ink); font-size: 0.75rem; font-weight: 800; }
 /* Beside the form: level with the Date row */
 @media (min-width: 960px) { .side-split:has(> #editing[hidden]) > .side { margin-top: 1rem !important; } }
 

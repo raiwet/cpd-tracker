@@ -36,7 +36,7 @@ test.describe('CPD Tracker', () => {
 		await page.click('#open-user');
 		await page.fill('#set-joined', '2021-09-14');
 		await page.click('#save-details');
-		await expect(page.locator('#details-status')).toContainText('In 2021 you needed 27 credits');
+		await expect(page.locator('#details-status')).toContainText('In 2021 you needed 27.0 credits');
 	});
 
 	test('years before 2024 record what was reported', async ({ page }) => {
@@ -135,5 +135,22 @@ test.describe('CPD Tracker', () => {
 		await expect(words).toHaveAttribute('target', '_blank');
 		await page.click('label:has(input[value="table"])');
 		await expect(page.locator('.body-wrap .tools a.icon-btn')).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view');
+	});
+
+	test('tapping an organizer or category filters Detailed, and Clear filter shows all', async ({ page }) => {
+		await page.goto('./');
+		for (const [title, org, cat] of [['Ethics module', 'APEGS', 0], ['Core logging', 'SGS', 0], ['Webinar', 'APEGS', 3]]) {
+			await page.fill('#title', title); await page.fill('#org', org);
+			await page.evaluate(i => { const r = document.querySelectorAll('[name=cat]')[i]; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }, cat);
+			await page.fill('#hours', '1.25'); await page.click('#save');
+		}
+		await page.click('label:has(input[value="history"])');
+		await page.click('label:has(input[name=layout][value="list"])');
+		await page.locator('article.act button.filter-link', { hasText: 'APEGS' }).first().click();
+		await expect(page.locator('#found')).toContainText('2 activities, 2.5 credits');  // one decimal place
+		await page.click('#found .clear-filter');
+		await expect(page.locator('article.act')).toHaveCount(3);
+		await page.locator('article.act button.tag', { hasText: 'Informal' }).first().click();
+		await expect(page.locator('article.act')).toHaveCount(1);
 	});
 });

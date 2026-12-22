@@ -8,7 +8,7 @@ const S = (function () {
 		['Kind', '@'], ['Hours', 'General'], ['Credits', 'General'], ['Ethics', '@'], ['Verification', '@'], ['Evidence link', '@'], ['Notes', '@'], ['Logged', '@'], ['Updated', '@'],
 	];
 	const CLAIM_COLUMNS = [['Reporting year', '0'], ['Credits from', '0'], ['Category', '@'], ['Credits', 'General']];
-	const PLAN_COLUMNS = [['Year', '0'], ['Job title', '@'], ['Area of practice', '@'], ['Goals', '@'], ['Planned activities', '@'], ['Updated', '@']];
+	const PLAN_COLUMNS = [['Year', '0'], ['Job title', '@'], ['Scope of practice', '@'], ['Goals', '@'], ['Planned activities', '@'], ['Updated', '@']];
 	const SETTING_COLUMNS = [['Setting', '@'], ['Value', '@']];
 	const SETTING_NAMES = { name: 'Name', number: 'Member number', designation: 'Designation', joined: 'Joined APEGS' };
 	const REQ_COLUMNS = [['Year', '0'], ['Credits', 'General'], ['Verifiable', 'General'], ['Categories', 'General'], ['Ethics', '@'], ['Reason', '@']];
@@ -72,7 +72,8 @@ const S = (function () {
 		const out = {};
 		for (const o of objects(table)) {
 			const y = Number(o['Year']);
-			if (y) out[y] = { job: o['Job title'], area: o['Area of practice'], goals: o['Goals'], planned: o['Planned activities'], updated: o['Updated'] };
+			// "Scope of practice" was "Area of practice" before 2026-12: older Sheets and files still read
+			if (y) out[y] = { job: o['Job title'], area: o['Scope of practice'] || o['Area of practice'] || '', goals: o['Goals'], planned: o['Planned activities'], updated: o['Updated'] };
 		}
 		return out;
 	}
