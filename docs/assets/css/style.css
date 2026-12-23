@@ -79,6 +79,7 @@
 @keyframes follow-rows { to { transform: translateX(calc(-1 * var(--reach, 0px))); } }
 .tool .table-section > .table-body-wrap { margin-top: 0; }
 @media (max-width: 959px) { .table-wrap { margin-left: -25px; margin-right: -25px; padding: 0 25px; } }  /* scrolls right to the screen edges */
+@media (max-width: 959px) { .dialog-body .table-wrap { margin-left: -1.2rem; margin-right: -1.2rem; padding: 0 1.2rem; } }  /* in a pop-up, to its edges */
 .data-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .data-table th, .data-table td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--pill-bg); text-align: right; }
 .data-table th:first-child, .data-table td:first-child { text-align: left; }
