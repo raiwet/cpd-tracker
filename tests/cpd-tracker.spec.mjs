@@ -192,10 +192,14 @@ test.describe('CPD Tracker', () => {
 		await page.setViewportSize({ width: 390, height: 700 });
 		for (let i = 0; i < 6; i++) await add(page, 'Course ' + i);
 		await page.click('label:has(input[value="history"])');
+		// At the top the page can bounce, so pulling down to refresh works
+		const bounce = () => page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY);
+		await page.evaluate(() => scrollTo(0, 0));
+		await expect.poll(bounce).toBe('auto');
 		await page.evaluate(() => scrollTo(0, 600));
 		await expect(page.locator('.top-row')).toHaveClass(/stuck/);
-		// The page doesn't bounce past its ends, which on an iPhone drags the pinned bars off the top
-		expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none');
+		// Scrolled down it doesn't bounce past the end, which on an iPhone drags the pinned bars off the top
+		await expect.poll(bounce).toBe('none');
 		// If it does bounce anyway, carrying the bars up a little, they still count as pinned
 		await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); document.querySelector('main').style.transform = 'translateY(-40px)'; dispatchEvent(new Event('scroll')); });
 		await page.waitForTimeout(200);
