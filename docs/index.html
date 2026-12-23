@@ -50,7 +50,7 @@
 
 		<main class="tool tracker">
 			<img class="logo" src="assets/svg/icon.svg" alt="">
-			<h1>CPD Tracker</h1>
+			<div class="title-row" id="title-row"><h1>CPD Tracker</h1></div>
 
 			<div class="top-row pin">
 				<div class="choices views" role="radiogroup" aria-label="View">
@@ -58,7 +58,7 @@
 					<label><input type="radio" name="view" value="history"><span>Activities</span></label>
 					<label><input type="radio" name="view" value="years"><span>Reporting</span></label>
 				</div>
-				<div class="year-box pin-hide"><label for="year">Year</label><select id="year"></select></div>
+				<div class="year-box" id="year-box"><label for="year" id="year-label">Year</label><select id="year"></select></div>
 			</div>
 			<div class="sync-bar">
 				<p class="sync-status muted" id="sync-status" role="status"></p>

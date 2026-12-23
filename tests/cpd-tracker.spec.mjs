@@ -175,24 +175,32 @@ test.describe('CPD Tracker', () => {
 		await expect(page.locator('.year-status')).toContainText(`Starts January 1, ${next}`);
 		await expect(page.locator('#plan-area')).toBeVisible();  // the plan can be started
 	});
-	test('on a phone, the Year box hides while the tabs are pinned', async ({ page }) => {
+	test('on a phone, the Year box sits beside the title, and the pinned tabs stay pinned', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 700 });
 		await page.goto('./');
+		// Beside the title, at the right, with no "Year" heading showing; not part of the pinned tabs
+		await expect(page.locator('#title-row #year')).toBeVisible();
+		await expect(page.locator('#year-label')).toHaveClass(/visually-hidden/);
+		await expect(page.locator('.top-row #year')).toHaveCount(0);
+		const [title, year] = [await page.locator('#title-row h1').boundingBox(), await page.locator('#year').boundingBox()];
+		expect(Math.abs((title.y + title.height / 2) - (year.y + year.height / 2))).toBeLessThan(4);
+		expect(year.x + year.width).toBeGreaterThan(390 - 40);
+		// On a computer it's back beside the tabs, with its heading
+		await page.setViewportSize({ width: 1200, height: 800 });
+		await expect(page.locator('.top-row #year')).toBeVisible();
+		await expect(page.locator('#year-label')).toBeVisible();
+		await page.setViewportSize({ width: 390, height: 700 });
 		for (let i = 0; i < 6; i++) await add(page, 'Course ' + i);
 		await page.click('label:has(input[value="history"])');
-		await page.evaluate(() => scrollTo(0, 0));
-		await expect(page.locator('#year')).toBeVisible();  // at the top of the page it shows
 		await page.evaluate(() => scrollTo(0, 600));
 		await expect(page.locator('.top-row')).toHaveClass(/stuck/);
-		await expect(page.locator('#year')).toBeHidden();
 		// The page doesn't bounce past its ends, which on an iPhone drags the pinned bars off the top
 		expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none');
 		// If it does bounce anyway, carrying the bars up a little, they still count as pinned
 		await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); document.querySelector('main').style.transform = 'translateY(-40px)'; dispatchEvent(new Event('scroll')); });
 		await page.waitForTimeout(200);
-		await expect(page.locator('#year')).toBeHidden();
-		await page.evaluate(() => { document.querySelector('main').style.transform = ''; scrollTo(0, 0); });
-		await expect(page.locator('#year')).toBeVisible();
+		await expect(page.locator('.top-row')).toHaveClass(/stuck/);
+		await page.evaluate(() => { document.querySelector('main').style.transform = ''; });
 	});
 
 	test('on a phone, the table headings stay over their columns as the rows scroll sideways', async ({ page }) => {

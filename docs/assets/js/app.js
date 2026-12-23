@@ -345,6 +345,16 @@
 	const layout = () => document.querySelector('[name=layout]:checked').value;
 	try { const l = localStorage.getItem('cpd-layout'); if (l) document.querySelector(`[name=layout][value=${l}]`).checked = true; } catch (e) {}
 	document.querySelectorAll('[name=layout]').forEach(r => r.addEventListener('change', () => { try { localStorage.setItem('cpd-layout', layout()); } catch (e) {} renderHistory(); }));
+	// On a phone the Year box sits beside the title, at the right, with no "Year" heading showing
+	// (screen readers still say it). On a computer it's beside the tabs.
+	const phone = matchMedia('(max-width: 959px)');
+	const placeYear = () => {
+		if (phone.matches) $('title-row').append($('year-box'));
+		else document.querySelector('.top-row').append($('year-box'));
+		$('year-label').classList.toggle('visually-hidden', phone.matches);
+	};
+	placeYear();
+	phone.addEventListener('change', placeYear);
 	function renderHistory() {
 		const table = layout() === 'table';
 		$('list-box').hidden = table;
