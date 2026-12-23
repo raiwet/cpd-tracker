@@ -242,4 +242,25 @@ test.describe('CPD Tracker', () => {
 		await expect(page.locator('#view-history')).not.toContainText('Laid out like');
 		await expect(page.locator('#table-body p').last()).toHaveText('* verifiable');
 	});
+	test('on a phone, sorting a table keeps its place, across and down', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 700 });
+		await page.goto('./');
+		const y = new Date().getFullYear();
+		for (let i = 0; i < 8; i++) await add(page, 'Course ' + i, { date: `${y}-0${i + 1}-01`, hours: i + 1 });
+		await page.click('label:has(input[value="history"])');
+		await page.click('label:has(input[name=layout][value="table"])');
+		const section = page.locator('.table-section').first(), rows = section.locator('.table-body-wrap');
+		await rows.evaluate(w => { w.scrollLeft = 200; });
+		await page.evaluate(() => scrollTo(0, 300));
+		const down = await page.evaluate(() => scrollY);
+		await section.getByRole('button', { name: 'Hours' }).click();
+		await expect(section.locator('th[aria-sort]')).toHaveText('Hours');
+		expect(await rows.evaluate(w => w.scrollLeft)).toBe(200);
+		expect(await page.evaluate(() => scrollY)).toBe(down);
+		// and the headings are still over their columns
+		await expect.poll(() => section.evaluate(s => {
+			const th = s.querySelectorAll('.table-head-wrap th')[3], td = s.querySelector('.table-body-wrap tr').children[3];
+			return Math.round(th.getBoundingClientRect().left - td.getBoundingClientRect().left);
+		})).toBe(0);
+	});
 });

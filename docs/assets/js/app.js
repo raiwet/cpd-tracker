@@ -453,9 +453,11 @@
 				el('tbody', {}, ...(rows.length ? rows.map(e => tableRow(category, e)) : [el('tr', {}, el('td', { className: 'muted', colSpan: heads.length, textContent: 'None.' }))]),
 					el('tr', { className: 'total' }, el('th', { scope: 'row', colSpan: 3, textContent: 'Total' }), el('td', { className: 'num', textContent: n(category.id + ':hours') }), el('td', { className: 'num', textContent: n(category.id + ':credits') }), el('td', { colSpan: verifiable ? 2 : 1 })))));
 			followSideways(headWrap, bodyWrap);
-			return el('section', { className: 'table-section' },
+			const section = el('section', { className: 'table-section' },
 				el('div', { className: 'table-section-head pin pin-3' }, el('h3', {}, category.name, el('span', { className: 'muted', textContent: verifiable ? ' verifiable' : ' non-verifiable' })), headWrap),
 				bodyWrap);
+			section.dataset.category = category.id;
+			return section;
 		});
 		const sumRow = (label, k, total) => el('tr', { className: total ? 'total' : '' }, el('th', { scope: 'row', textContent: label }), el('td', { textContent: n(k + ':count') }), el('td', { textContent: n(k + (k === 'eth' ? ':hours' : ':credits')) }));
 		sections.push(el('section', { className: 'table-section' }, el('h3', { textContent: `Credit summary, ${year}` }),
@@ -463,7 +465,14 @@
 				el('thead', {}, el('tr', {}, ...['Category', 'Activities', 'Credits'].map(h => el('th', { scope: 'col', textContent: h })))),
 				el('tbody', {}, ...Rules.CATS.map(c => sumRow(c.name + (c.verifiable ? ' *' : ''), c.id)), sumRow('Verifiable', 'ver'), sumRow('Verifiable ethics (hours)', 'eth'), sumRow('Total', 'all', true)))),
 			el('p', { className: 'small muted', textContent: '* verifiable' })));
+		// Each table stays scrolled sideways where it was, after sorting or anything else redraws it
+		const across = {};
+		for (const section of $('table-body').querySelectorAll('.table-section[data-category]')) across[section.dataset.category] = section.querySelector('.table-body-wrap').scrollLeft;
 		$('table-body').replaceChildren(...sections);
+		for (const section of $('table-body').querySelectorAll('.table-section[data-category]')) {
+			const left = across[section.dataset.category];
+			if (left) section.querySelector('.table-body-wrap').scrollLeft = left;  // the headings follow the rows
+		}
 	}
 	function tableRow(category, entry) {
 		const editButton = pencilButton(`Edit ${entry.title}`, () => edit(entry.id)), deleteButton = binButton(`Delete ${entry.title}`, () => deleteActivity(entry));
