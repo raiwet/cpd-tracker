@@ -241,14 +241,6 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .year-status::before { align-self: center; }
 .year-main > :first-child, .year-side > :first-child, .year-side > .card > h3:first-child { margin-top: 0; }
 
-/* Delete, when it asks if you're sure: red, so it can't be mistaken for anything else */
-:where(html) { --danger: #b42318; --danger-ink: #fff; }
-@media (prefers-color-scheme: dark) { :where(html) { --danger: #d92d20; } }
-.tool button.danger { border-color: var(--danger); background: var(--danger); color: var(--danger-ink); font-weight: 600; }
-.tool button.danger:hover { background: color-mix(in srgb, var(--danger) 88%, #000); }
-dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
-#delete-what { line-height: 1.5; }
-
 /* Activities: List or Table on the left, Add activity on the right */
 .history-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; }
 .tool #add-activity { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 1.2rem 0 1rem; }

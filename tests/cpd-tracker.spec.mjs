@@ -13,7 +13,9 @@ async function add(page, title, { date, cat = 0, hours = 2, ethics = false } = {
 }
 const titles = async page => Object.values((await stored(page, 'cpd-tracker'))?.entries || {}).map(e => e.title);
 
-trackerTests({ name: 'CPD Tracker', store: 'cpd-tracker', tab: 'Activities', backup: 'own', add, labels: titles });
+const open = async page => { await page.click('label:has(input[value="history"])'); await page.locator('main button[aria-label^="Edit "]:visible').first().click(); };
+
+trackerTests({ name: 'CPD Tracker', store: 'cpd-tracker', tab: 'Activities', backup: 'own', add, labels: titles, open });
 
 test.describe('CPD Tracker', () => {
 	test('a full backup merges into another device', async ({ page, device }) => {
@@ -72,19 +74,30 @@ test.describe('CPD Tracker', () => {
 		await expect(page.locator('.year-status')).toContainText('Requirements met');
 	});
 
-	test('deleting asks first, and can be undone', async ({ page }) => {
+	test('the bin in the table asks first too', async ({ page }) => {
 		await page.goto('./');
 		await add(page, 'Delete me');
 		await page.click('label:has(input[value="history"])');
 		await page.click('label:has(input[value="table"])');
 		await page.locator('tr[data-id] .tools button').nth(1).click();
-		await page.click('#delete-cancel');
+		await page.click('#ask-no');
 		expect(await titles(page)).toContain('Delete me');
 		await page.locator('tr[data-id] .tools button').nth(1).click();
-		await page.click('#delete-confirm');
+		await page.click('#ask-yes');
 		await expect.poll(() => titles(page)).not.toContain('Delete me');
 		await page.click('#toast-undo');
 		await expect.poll(() => titles(page)).toContain('Delete me');
+	});
+
+	test('Clear asks first', async ({ page }) => {
+		await page.goto('./');
+		await page.fill('#title', 'Half typed');
+		await page.click('#clear-form');
+		await page.click('#ask-no');
+		await expect(page.locator('#title')).toHaveValue('Half typed');
+		await page.click('#clear-form');
+		await page.click('#ask-yes');
+		await expect(page.locator('#title')).toHaveValue('');
 	});
 
 	test('the printout has the year\u2019s activities', async ({ page }) => {

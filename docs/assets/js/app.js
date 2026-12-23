@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, today, growToFit, pencilButton, binButton, say, connectionSettings, download, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, growToFit, pencilButton, binButton, say, ask, askDelete, connectionSettings, download, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'cpd-tracker', CONNECTION_KEY = 'cpd-sheet';
 	const thisYear = () => Number(today().slice(0, 4));
 	const niceDate = date => Tracker.niceDate(date, { alwaysYear: true });
@@ -221,9 +221,7 @@
 	function showClear() { $('clear-form').hidden = !!editing || !!backTo || !typed(); }
 	$('view-log').addEventListener('input', () => showClear());
 	$('view-log').addEventListener('change', () => showClear());
-	$('clear-form').addEventListener('click', () => { $('clear-dialog').showModal(); $('clear-cancel').focus(); });
-	$('clear-cancel').addEventListener('click', () => $('clear-dialog').close());
-	$('clear-confirm').addEventListener('click', () => { $('clear-dialog').close(); clearForm(); $('title').focus(); });
+	$('clear-form').addEventListener('click', () => ask('Clear the form?', () => { clearForm(); $('title').focus(); }, { text: 'Everything you\u2019ve typed for this activity will be cleared. Nothing you\u2019ve already added changes.', yes: 'Clear', no: 'Keep typing' }));
 	// Editing or adding from Activities: back to the same place there afterwards
 	let backTo = null;
 	const fromActivities = () => { if (view() === 'history') backTo = { y: scrollY }; };
@@ -297,34 +295,14 @@
 	$('cancel-edit').addEventListener('click', () => { clearForm(); say(''); goBack(); });
 	// Ctrl+Enter (Cmd+Enter on a Mac) anywhere in the form adds or saves the activity
 	$('view-log').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.target.closest('.iso-cal')) { e.preventDefault(); $('save').click(); } });
-	$('delete').addEventListener('click', () => {
-		const e = data.entries[editing];
-		if (!e) return;
-		askDelete(e, () => { clearForm(); goBack(); removeEntry(e); });
-	});
-	// Ask first: what it is, and that it can be undone for a few seconds
-	let onDelete = null;
-	function askDelete(e, then) {
-		onDelete = then;
-		$('delete-what').replaceChildren(el('b', { textContent: e.title }), el('br'), `${e.date} \u00b7 ${Rules.category(e.cat).short} \u00b7 ${credits(Rules.credits(e))}`);
-		$('delete-dialog').showModal();
-		$('delete-cancel').focus();
-	}
-	$('delete-confirm').addEventListener('click', () => { $('delete-dialog').close(); const f = onDelete; onDelete = null; if (f) f(); });
-	$('delete-cancel').addEventListener('click', () => { onDelete = null; $('delete-dialog').close(); });
-	function removeEntry(entry) {
-		delete data.entries[entry.id];
-		data.deleted[entry.id] = new Date().toISOString();
-		queue({ type: 'delete', id: entry.id });
-		renderAll();
-		sync();
-		say(`Deleted \u201c${entry.title}\u201d.`, () => {
-			delete data.deleted[entry.id];
-			data.entries[entry.id] = entry;
-			queue({ type: 'save', id: entry.id });
-			renderAll();
-			sync();
-			say('It\u2019s back.');
+	$('delete').addEventListener('click', () => { const entry = data.entries[editing]; if (entry) deleteActivity(entry, () => { clearForm(); goBack(); }); });
+	function deleteActivity(entry, first = () => {}) {
+		const change = type => { queue({ type, id: entry.id }); renderAll(); sync(); };
+		askDelete('activity', {
+			name: entry.title,
+			details: `${entry.date} \u00b7 ${Rules.category(entry.cat).short} \u00b7 ${credits(Rules.credits(entry))}`,
+			remove: () => { first(); delete data.entries[entry.id]; data.deleted[entry.id] = new Date().toISOString(); change('delete'); },
+			restore: () => { delete data.deleted[entry.id]; data.entries[entry.id] = entry; change('save'); },
 		});
 	}
 
@@ -456,7 +434,7 @@
 		$('table-body').replaceChildren(...sections);
 	}
 	function tableRow(category, entry) {
-		const editButton = pencilButton(`Edit ${entry.title}`, () => edit(entry.id)), deleteButton = binButton(`Delete ${entry.title}`, () => askDelete(entry, () => removeEntry(entry)));
+		const editButton = pencilButton(`Edit ${entry.title}`, () => edit(entry.id)), deleteButton = binButton(`Delete ${entry.title}`, () => deleteActivity(entry));
 		const k = Rules.kind(entry.kind);
 		const tr = el('tr', {},
 			el('td', { className: noEvidence(entry) ? 'has-missing' : '' }, noEvidence(entry) ? missingMark() : null, entry.title, k ? el('div', { className: 'small muted', textContent: k.name }) : null),
@@ -563,7 +541,7 @@
 				el('button', { type: 'button', textContent: 'Use suggestion', onclick: () => { draftClaim = JSON.parse(JSON.stringify(Rules.suggest(yearLedger.req, yearLedger.avail, year))); renderYears(); } })]
 			: [el('button', { type: 'button', className: yearLedger.recorded ? '' : 'main', textContent: yearLedger.recorded ? 'Change' : 'Mark as reported', onclick: () => { if (yearLedger.recorded) { draftClaim = JSON.parse(JSON.stringify(claim)); renderYears(); } else { data.claims[year] = JSON.parse(JSON.stringify(claim)); stamp('claims', year); queue({ type: 'claims' }); renderYears(); sync(); } } }),
 				!yearLedger.recorded ? el('button', { type: 'button', textContent: 'Enter manually', onclick: () => { draftClaim = JSON.parse(JSON.stringify(claim)); renderYears(); } }) : null,
-				yearLedger.recorded ? el('button', { type: 'button', className: 'quiet', textContent: 'Go back to the suggestion', onclick: () => { if (!confirm(`Forget what you recorded for ${year}, and go back to the suggestion?`)) return; delete data.claims[year]; stamp('claims', year); queue({ type: 'claims' }); renderYears(); sync(); } }) : null];
+				yearLedger.recorded ? el('button', { type: 'button', className: 'quiet', textContent: 'Go back to the suggestion', onclick: () => ask('Go back to the suggestion?', () => { delete data.claims[year]; stamp('claims', year); queue({ type: 'claims' }); renderYears(); sync(); }, { text: `What you recorded for ${year} will be forgotten.`, yes: 'Go back', no: 'Keep mine' }) }) : null];
 		const block = el('section', { className: 'card' }, el('h3', { textContent: 'What to report online' }),
 			el('p', { className: 'small muted', textContent: note }),
 			el('div', { className: 'table-wrap' }, el('table', { className: 'data-table claim' }, el('thead', {}, head), el('tbody', {}, ...body, totalsRow))),
