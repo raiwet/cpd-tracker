@@ -58,14 +58,14 @@
 				</div>
 				<div class="year-box pin-hide"><label for="year">Year</label><select id="year"></select></div>
 			</div>
-			<div class="bar">
+			<div class="sync-bar">
 				<p class="sync muted" id="sync" role="status"></p>
 			</div>
 
 			<!-- ── Log an activity ─────────────────── -->
 			<section id="view-log" class="side-split">
 				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
-				<div class="two">
+				<div class="field-pair">
 					<div><label for="date">Date</label><input id="date" type="date"></div>
 					<div><label for="end">Ended <span class="muted" style="font-weight: 400">(optional)</span></label><input id="end" type="date"></div>
 				</div>
@@ -81,7 +81,7 @@
 				</div>
 				<div role="group" aria-labelledby="cat-label">
 					<span class="label" id="cat-label">Category</span>
-					<div class="choices cats" id="cats" data-unpick></div>
+					<div class="choices categories" id="cats" data-unpick></div>
 					<p class="hint muted" id="cat-hint"></p>
 				</div>
 				<div id="kind-box" hidden><label for="kind">What kind</label><select id="kind"></select></div>
@@ -108,8 +108,8 @@
 
 			<!-- ── Activities─────────────────────────── -->
 			<section id="view-history" hidden>
-				<div class="hist-head pin pin-2">
-				<div class="hist-top">
+				<div class="history-head pin pin-2">
+				<div class="history-top">
 				<div class="choices views two-way small-tabs" role="radiogroup" aria-label="Show as">
 					<label><input type="radio" name="layout" value="list" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Detailed</span></label>
 					<label><input type="radio" name="layout" value="table"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Table</span></label>
@@ -154,7 +154,7 @@
 				<button type="button" id="open-user"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>User</span></button>
 			</div>
 
-			<div class="drop" id="drop" hidden><div>Drop your APEGS tracker or a CSV to import it</div></div>
+			<div class="drop-zone" id="drop" hidden><div>Drop your APEGS tracker or a CSV to import it</div></div>
 
 			<!-- ── Importing ───────────────────────── -->
 			<dialog id="importer" aria-labelledby="import-title">
@@ -202,14 +202,14 @@
 					<section class="part">
 					<p class="muted">Your details, for the printed report. The date you joined sets your first year's requirement: APEGS prorates it by the months you were a member that year.</p>
 					<div><label for="set-name">Name</label><input id="set-name" type="text" autocomplete="name"></div>
-					<div class="two">
+					<div class="field-pair">
 						<div><label for="set-number">Member number</label><input id="set-number" type="text" autocomplete="off" data-copy></div>
 						<div><label for="set-joined">Joined APEGS</label><input id="set-joined" type="date"></div>
 					</div>
 					<div role="group" aria-labelledby="des-label">
 						<span class="label" id="des-label">Designation <span class="muted" style="font-weight: 400">(optional)</span></span>
 						<p class="hint muted">Add each one with the date it started, like GIT and later P.Geo. Each year's report prints the designation you held that year.</p>
-						<div class="des-rows" id="des-rows"></div>
+						<div class="designation-rows" id="des-rows"></div>
 						<button type="button" class="link" id="des-add">Add a designation</button>
 					</div>
 					<div class="row"><button type="button" class="main" id="save-details">Save</button><button type="button" id="edit-details">Edit</button></div>
@@ -245,14 +245,14 @@
 					<div><label for="req-year">Which year</label><select id="req-year"></select></div>
 					<p class="muted" id="req-standard"></p>
 					<p>What APEGS needs from you that year:</p>
-					<div class="req-fields">
+					<div class="requirement-fields">
 						<label for="req-credits">Credits in total</label><input id="req-credits" type="text" inputmode="decimal">
 						<label for="req-verifiable">Of those, verifiable</label><input id="req-verifiable" type="text" inputmode="decimal">
 						<label for="req-categories">From how many categories</label><input id="req-categories" type="text" inputmode="numeric">
 					</div>
 					<label class="check"><input type="checkbox" id="req-ethics" checked> An hour of verifiable ethics</label>
 					<div><label for="req-reason">Why <span class="muted" style="font-weight: 400">(optional, shown on the year)</span></label><input id="req-reason" type="text" placeholder="Variation approved in May for parental leave"></div>
-					<p class="req-preview" id="req-preview" role="status"></p>
+					<p class="requirement-preview" id="req-preview" role="status"></p>
 					<div class="row"><button type="button" class="main" id="req-add">Save</button><button type="button" class="quiet" id="req-remove" hidden>Go back to the standard requirements</button></div>
 				</div>
 			</dialog>
@@ -387,7 +387,7 @@
 					</section>
 					<section class="part">
 					<h3 id="guide-2024">What changed in 2024</h3>
-					<div class="table-wrap"><table class="grid guide-table">
+					<div class="table-wrap"><table class="data-table guide-table">
 						<thead><tr><th></th><th>2019 to 2023</th><th>2024 onwards</th></tr></thead>
 						<tbody>
 							<tr><th scope="row">Credits a year</th><td>80</td><td>30</td></tr>
@@ -418,7 +418,7 @@
 					</section>
 					<section class="part">
 					<h3 id="guide-keys">Keyboard shortcuts</h3>
-					<dl class="keys">
+					<dl class="shortcut-keys">
 						<dt><kbd>Ctrl</kbd> + <kbd>Enter</kbd> (<kbd>&#8984;</kbd> + <kbd>Enter</kbd> on a Mac)</dt><dd>Add or save the activity you're filling in</dd>
 						<dt><kbd>Esc</kbd></dt><dd>Close a pop-up or the calendar (the calendar first)</dd>
 						<dt><kbd>Space</kbd> on the picked category</dt><dd>Unpick it</dd>

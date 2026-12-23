@@ -53,7 +53,7 @@ test.describe('CPD Tracker', () => {
 		await box.nth(2).fill('5');
 		await page.click('.reported tbody th label');
 		await page.click('text=Save as reported');
-		await expect(page.locator('.status')).toContainText('Requirements met');
+		await expect(page.locator('.year-status')).toContainText('Requirements met');
 	});
 
 	test('a 2024+ year can be entered by hand, with the ethics hour', async ({ page }) => {
@@ -69,7 +69,7 @@ test.describe('CPD Tracker', () => {
 		await page.fill('input[aria-label="Informal from 2025"]', '20');
 		await page.check('#claim-ethics', { force: true });
 		await page.click('text=Save claim');
-		await expect(page.locator('.status')).toContainText('Requirements met');
+		await expect(page.locator('.year-status')).toContainText('Requirements met');
 	});
 
 	test('deleting asks first, and can be undone', async ({ page }) => {
@@ -130,11 +130,11 @@ test.describe('CPD Tracker', () => {
 		await page.click('#save');
 		await page.click('label:has(input[value="history"])');
 		await page.click('label:has(input[name=layout][value="list"])');
-		const words = page.locator('article.act a', { hasText: 'Certificate' });
+		const words = page.locator('article.activity a', { hasText: 'Certificate' });
 		await expect(words).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view');
 		await expect(words).toHaveAttribute('target', '_blank');
 		await page.click('label:has(input[value="table"])');
-		await expect(page.locator('.body-wrap .tools a.icon-btn')).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view');
+		await expect(page.locator('.table-body-wrap .tools a.icon-btn')).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view');
 	});
 
 	test('tapping an organizer or category filters Detailed, and Clear filter shows all', async ({ page }) => {
@@ -146,12 +146,12 @@ test.describe('CPD Tracker', () => {
 		}
 		await page.click('label:has(input[value="history"])');
 		await page.click('label:has(input[name=layout][value="list"])');
-		await page.locator('article.act button.filter-link', { hasText: 'APEGS' }).first().click();
+		await page.locator('article.activity button.filter-link', { hasText: 'APEGS' }).first().click();
 		await expect(page.locator('#found')).toContainText('2 activities, 2.5 credits');  // one decimal place
 		await page.click('#found .clear-filter');
-		await expect(page.locator('article.act')).toHaveCount(3);
-		await page.locator('article.act button.tag', { hasText: 'Informal' }).first().click();
-		await expect(page.locator('article.act')).toHaveCount(1);
+		await expect(page.locator('article.activity')).toHaveCount(3);
+		await page.locator('article.activity button.tag', { hasText: 'Informal' }).first().click();
+		await expect(page.locator('article.activity')).toHaveCount(1);
 	});
 
 	test('next year can be opened to plan ahead', async ({ page }) => {
@@ -159,7 +159,7 @@ test.describe('CPD Tracker', () => {
 		await page.goto('./');
 		await page.click('label:has(input[value="years"])');
 		await page.selectOption('#year', next);
-		await expect(page.locator('.status')).toContainText(`Starts January 1, ${next}`);
+		await expect(page.locator('.year-status')).toContainText(`Starts January 1, ${next}`);
 		await expect(page.locator('#plan-area')).toBeVisible();  // the plan can be started
 	});
 });
