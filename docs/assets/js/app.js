@@ -377,6 +377,27 @@
 
 	const noEvidence = e => Rules.category(e.cat).verifiable && !String(e.verif || '').trim() && !e.link && !Rules.carriedFor(e);
 	const missingMark = () => { const m = el('span', { className: 'missing-evidence', textContent: '!', title: 'No evidence noted yet' }); m.setAttribute('role', 'img'); m.setAttribute('aria-label', 'No evidence noted yet'); return m; };
+	// The Table's order: tapping a column's heading sorts by it, and tapping it again turns it round.
+	// Each category's table keeps its own order. It starts newest first, like Detailed.
+	const tableOrder = {};
+	const SORTS = {
+		Activity: { by: e => (e.title || '').toLowerCase(), first: 1 },
+		Organizer: { by: e => (e.org || '').toLowerCase(), first: 1 },
+		Date: { by: e => e.date + (e.end || ''), first: -1 },
+		Hours: { by: e => Rules.toNumber(e.hours) || 0, first: -1 },
+		Credits: { by: e => Rules.credits(e), first: -1 },
+		Ethics: { by: e => (e.ethics ? 1 : 0), first: -1 },
+	};
+	const orderOf = id => tableOrder[id] || { key: 'Date', dir: -1 };
+	const sortRows = (rows, { key, dir }) => {
+		const by = SORTS[key].by, newest = (a, b) => b.date.localeCompare(a.date) || (b.logged || '').localeCompare(a.logged || '');
+		return rows.slice().sort((a, b) => { const x = by(a), y = by(b); return (x < y ? -dir : x > y ? dir : 0) || newest(a, b); });
+	};
+	const sortBy = (id, key) => {
+		const now = orderOf(id);
+		tableOrder[id] = now.key === key ? { key, dir: -now.dir } : { key, dir: SORTS[key].first };
+		renderTable();
+	};
 	function renderTable() {
 		const year = showYear, items = Object.values(data.entries).filter(e => Rules.yearOf(e) === year).sort((a, b) => a.date.localeCompare(b.date) || (a.logged || '').localeCompare(b.logged || ''));
 		const s = {}, add = (k, n) => { s[k] = Rules.round((s[k] || 0) + n); };
@@ -407,13 +428,17 @@
 			}
 		};
 		const sections = Rules.CATS.map(category => {
-			const rows = items.filter(e => e.cat === category.id), verifiable = category.verifiable;
+			const order = orderOf(category.id), rows = sortRows(items.filter(e => e.cat === category.id), order), verifiable = category.verifiable;
 			const heads = ['Activity', 'Organizer', 'Date', 'Hours', 'Credits'].concat(verifiable ? ['Ethics'] : [], ['']);
 			const cols = () => el('colgroup', {}, ...['activity', 'organizer', 'date', 'hours', 'credits'].concat(verifiable ? ['ethics'] : [], ['tools']).map(k => el('col', { className: 'col-' + k })));
 			// The title and column headings hold at the top while this table scrolls by (pin.js). They're a
 			// table of their own with the same columns, scrolling sideways in step with the rows.
 			const headWrap = el('div', { className: 'table-wrap table-head-wrap' }, el('table', { className: 'activity-table' + (verifiable ? ' verifiable' : '') }, cols(),
-				el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { scope: 'col', className: i === 3 || i === 4 ? 'num' : '', textContent: h }))))));
+				el('thead', {}, el('tr', {}, ...heads.map((h, i) => {
+					const th = el('th', { scope: 'col', className: i === 3 || i === 4 ? 'num' : '' }, h ? el('button', { type: 'button', className: 'link sort-by', textContent: h, onclick: () => sortBy(category.id, h) }) : '');
+					if (h === order.key) th.setAttribute('aria-sort', order.dir < 0 ? 'descending' : 'ascending');
+					return th;
+				})))));
 			const bodyWrap = el('div', { className: 'table-wrap table-body-wrap' }, el('table', { className: 'activity-table' + (verifiable ? ' verifiable' : '') }, cols(),
 				el('tbody', {}, ...(rows.length ? rows.map(e => tableRow(category, e)) : [el('tr', {}, el('td', { className: 'muted', colSpan: heads.length, textContent: 'None.' }))]),
 					el('tr', { className: 'total' }, el('th', { scope: 'row', colSpan: 3, textContent: 'Total' }), el('td', { className: 'num', textContent: n(category.id + ':hours') }), el('td', { className: 'num', textContent: n(category.id + ':credits') }), el('td', { colSpan: verifiable ? 2 : 1 })))));
@@ -426,8 +451,7 @@
 		sections.push(el('section', { className: 'table-section' }, el('h3', { textContent: `Credit summary, ${year}` }),
 			el('div', { className: 'table-wrap' }, el('table', { className: 'data-table summary' },
 				el('thead', {}, el('tr', {}, ...['Category', 'Activities', 'Credits'].map(h => el('th', { scope: 'col', textContent: h })))),
-				el('tbody', {}, ...Rules.CATS.map(c => sumRow(c.name + (c.verifiable ? ' *' : ''), c.id)), sumRow('Verifiable', 'ver'), sumRow('Verifiable ethics (hours)', 'eth'), sumRow('Total', 'all', true)))),
-			el('p', { className: 'small muted' }, '* verifiable. What to claim and bank is under ', el('button', { type: 'button', className: 'link', textContent: 'Reporting', onclick: () => showTab('years') }), '.')));
+				el('tbody', {}, ...Rules.CATS.map(c => sumRow(c.name, c.id)), sumRow('Verifiable', 'ver'), sumRow('Verifiable ethics (hours)', 'eth'), sumRow('Total', 'all', true))))));
 		$('table-body').replaceChildren(...sections);
 	}
 	function tableRow(category, entry) {

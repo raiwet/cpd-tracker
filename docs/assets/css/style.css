@@ -173,6 +173,8 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .activity-table td.ethics { color: var(--brand); font-weight: 700; }
 .activity-table td.ethics { padding-top: 0.5rem; }
 .activity-table thead th { padding: 0.35rem 0.5rem; font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
+.activity-table th > .sort-by { text-decoration: none; cursor: pointer; }  /* tap a heading to sort by it */
+.activity-table th[aria-sort] { color: var(--text); }  /* the column it's sorted by is a little darker */
 .activity-table .col-activity { width: 40%; }
 .activity-table .col-organizer { width: 24%; }
 .activity-table .col-date { width: 6.4rem; }

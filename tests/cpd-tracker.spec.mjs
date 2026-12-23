@@ -212,4 +212,25 @@ test.describe('CPD Tracker', () => {
 		await section.locator('.table-body-wrap').evaluate(w => { w.scrollLeft = 10000; });  // all the way
 		await expect.poll(gap).toBe(0);
 	});
+	test('the Table starts newest first, and a heading sorts by its column', async ({ page }) => {
+		await page.goto('./');
+		const y = new Date().getFullYear();
+		await add(page, 'Beta course', { date: `${y}-02-01`, hours: 5 });
+		await add(page, 'Alpha course', { date: `${y}-03-01`, hours: 1 });
+		await add(page, 'Gamma course', { date: `${y}-01-01`, hours: 3 });
+		await page.click('label:has(input[value="history"])');
+		await page.click('label:has(input[name=layout][value="table"])');
+		const table = page.locator('.table-section').first();
+		const titles = () => table.locator('.table-body-wrap tbody tr:not(.total) td:first-child').evaluateAll(cells => cells.map(c => c.lastChild.textContent));
+		await expect.poll(titles).toEqual(['Alpha course', 'Beta course', 'Gamma course']);  // newest first
+		await expect(table.locator('th[aria-sort]')).toHaveText('Date');
+		await table.getByRole('button', { name: 'Activity' }).click();
+		await expect.poll(titles).toEqual(['Alpha course', 'Beta course', 'Gamma course']);  // A to Z
+		await table.getByRole('button', { name: 'Activity' }).click();
+		await expect.poll(titles).toEqual(['Gamma course', 'Beta course', 'Alpha course']);  // Z to A
+		await table.getByRole('button', { name: 'Hours' }).click();
+		await expect.poll(titles).toEqual(['Beta course', 'Gamma course', 'Alpha course']);  // most first
+		await expect(table.locator('th[aria-sort]')).toHaveText('Hours');
+		await expect(page.locator('#table-body')).not.toContainText('What to claim');
+	});
 });
