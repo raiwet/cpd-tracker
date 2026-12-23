@@ -185,7 +185,9 @@ test.describe('CPD Tracker', () => {
 		await page.evaluate(() => scrollTo(0, 600));
 		await expect(page.locator('.top-row')).toHaveClass(/stuck/);
 		await expect(page.locator('#year')).toBeHidden();
-		// An iPhone bounces past the end of the page, carrying the bars up a little: still pinned
+		// The page doesn't bounce past its ends, which on an iPhone drags the pinned bars off the top
+		expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none');
+		// If it does bounce anyway, carrying the bars up a little, they still count as pinned
 		await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); document.querySelector('main').style.transform = 'translateY(-40px)'; dispatchEvent(new Event('scroll')); });
 		await page.waitForTimeout(200);
 		await expect(page.locator('#year')).toBeHidden();
