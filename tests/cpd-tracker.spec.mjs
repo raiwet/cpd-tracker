@@ -1,5 +1,5 @@
 // The CPD Tracker's tests: the checks every tracker shares, then its own
-import { test, expect, trackerTests, stored, PICKERS, saveTo, fileBytes, putFile } from '../.site/tests/kit/common.mjs';
+import { test, expect, trackerTests, stored, PICKERS, saveTo, fileBytes, putFile } from './.site/tests/kit/common.mjs';
 
 async function add(page, title, { date, cat = 0, hours = 2, ethics = false } = {}) {
 	await page.click('label:has(input[value="log"])');

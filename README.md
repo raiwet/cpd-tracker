@@ -9,11 +9,11 @@ Live at **[raiwet.ca/cpd-tracker](https://raiwet.ca/cpd-tracker/)**, served by G
 | File | What it is |
 | --- | --- |
 | `docs/index.html` | The page |
-| `docs/style.css` | This tool's own styles |
-| `docs/rules.js` | The APEGS CPD Program's rules, as data |
-| `docs/sheet.js` | To and from the Sheet, and reading APEGS's spreadsheets |
-| `docs/app.js` | The page itself |
-| `docs/icon.svg`, `docs/icon.png` | Its icon (the PNG is for home screens) |
+| `docs/assets/css/style.css` | This tool's own styles |
+| `docs/assets/js/rules.js` | The APEGS CPD Program's rules, as data |
+| `docs/assets/js/sheet.js` | To and from the Sheet, and reading APEGS's spreadsheets |
+| `docs/assets/js/app.js` | The page itself |
+| `docs/assets/svg/icon.svg`, `docs/assets/png/icon.png` | Its icon (the PNG is for home screens) |
 
 ## Shared files
 
@@ -38,6 +38,7 @@ The tests check that it opens without errors, saves (with a second copy on the d
 To run them on your own computer (needs Node):
 
 ```
+cd tests
 git clone https://github.com/raiwet/raiwet.github.io .site
 npm ci
 npx playwright install chromium
