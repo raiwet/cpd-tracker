@@ -3,7 +3,7 @@
 // banking and what to claim. Nothing here touches the page.
 // From the CPD Program document, January 2026 (revision 8).
 // ═════════════════════════════════════════════
-const R = (function () {
+const Rules = (function () {
 	const CATS = [
 		{ id: 'formal', name: 'Formal Activity', short: 'Formal', verifiable: true, hint: 'Structured courses, webinars, training and university classes, with proof of completion. 1 hour = 1 credit.' },
 		{ id: 'presenting', name: 'Presenting', short: 'Presenting', verifiable: true, hint: 'Technical or professional presentations outside your normal job. Only the time presenting counts: 1 hour = 1 credit.' },
@@ -11,7 +11,7 @@ const R = (function () {
 		{ id: 'informal', name: 'Informal Activity', short: 'Informal', verifiable: false, hint: 'Reading, self-study, learning software, podcasts, conferences and talks you attend. 1 hour = 1 credit.' },
 		{ id: 'participation', name: 'Participation', short: 'Participation', verifiable: false, hint: 'Mentoring, networking, committees, outreach and community service. 1 hour = 1 credit.' },
 	];
-	const cat = id => CATS.find(c => c.id === id);
+	const category = id => CATS.find(c => c.id === id);
 
 	// The program from 2019 (the first year reporting was required) to 2023: 80 credits a year from at least 3 of six
 	// categories, each with a yearly maximum, plus an hour of verifiable ethics (March 2021 program document).
@@ -33,7 +33,7 @@ const R = (function () {
 	function oldTotals(rep) {
 		rep = rep || {};
 		let total = 0, categories = 0;
-		for (const c of OLD_CATS) { const v = num(rep[c.id]) || 0; if (v > 0) { categories++; total += Math.min(v, c.max); } }
+		for (const c of OLD_CATS) { const v = toNumber(rep[c.id]) || 0; if (v > 0) { categories++; total += Math.min(v, c.max); } }
 		return { total: round(total), categories, ethics: !!rep.ethics };
 	}
 	// Older trackers used other names; anything that starts like one of these is that category
@@ -65,17 +65,17 @@ const R = (function () {
 	// Credits banked before this tracker, from APEGS's tracker: "carried-2026" means still banked going into 2026
 	const carriedFor = e => { const m = String(e.kind || '').match(/^carried-(\d{4})$/); return m ? Number(m[1]) : 0; };
 
-	const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : ''; };
+	const toNumber = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : ''; };
 	const round = n => Math.round(n * 100) / 100;
-	const fmt = n => { n = round(n || 0); return String(n); };
+	const format = n => { n = round(n || 0); return String(n); };
 	const yearOf = e => Number(String(e.date).slice(0, 4));
 
 	// Credits for one activity: hours, or the fixed credits for a publication
 	function credits(e) {
-		if (carriedFor(e)) return num(e.credits) || num(e.hours) || 0;
+		if (carriedFor(e)) return toNumber(e.credits) || toNumber(e.hours) || 0;
 		if (e.cat === 'technical' && e.kind && kind(e.kind) && !kind(e.kind).perHour) return kind(e.kind).credits;
-		if (e.cat === 'technical' && !e.kind) return num(e.credits) || 0;  // imported, kind unknown
-		return num(e.hours) || 0;
+		if (e.cat === 'technical' && !e.kind) return toNumber(e.credits) || 0;  // imported, kind unknown
+		return toNumber(e.hours) || 0;
 	}
 
 	// ── What's needed in a year ──────────────────
@@ -91,45 +91,45 @@ const R = (function () {
 	function requirement(year, settings, overrides) {
 		const joined = settings && /^\d{4}-\d{2}-\d{2}$/.test(settings.joined || '') ? settings.joined : '';
 		const start = joined ? Number(joined.slice(0, 4)) : 0;
-		let r = { member: true, credits: 30, verifiable: 12, categories: 2, ethics: true, why: '' };
+		let rule = { member: true, credits: 30, verifiable: 12, categories: 2, ethics: true, why: '' };
 		if (start && year < start) return { member: false, credits: 0, verifiable: 0, categories: 0, ethics: false, why: 'Before you joined APEGS.' };
 		if (year < FIRST_REQUIRED) return { member: false, credits: 0, verifiable: 0, categories: 0, ethics: false, why: `APEGS didn't require CPD reporting before ${FIRST_REQUIRED}.` };
 		if (isOld(year)) {
-			r = { member: true, old: true, credits: 80, verifiable: 0, categories: 3, ethics: true, why: 'The CPD program before 2024.' };
+			rule = { member: true, old: true, credits: 80, verifiable: 0, categories: 3, ethics: true, why: 'The CPD program before 2024.' };
 			if (start && year === start) {
 				const months = monthsInFirstYear(joined);
-				r = Object.assign(r, { credits: OLD_FIRST_YEAR[months], categories: months === 1 ? 0 : 3, why: `The CPD program before 2024. Your first year: ${months} month${months === 1 ? '' : 's'} as a member.` });
+				rule = Object.assign(rule, { credits: OLD_FIRST_YEAR[months], categories: months === 1 ? 0 : 3, why: `The CPD program before 2024. Your first year: ${months} month${months === 1 ? '' : 's'} as a member.` });
 			}
 		} else if (start && year === start) {
 			const months = monthsInFirstYear(joined), [c, v] = FIRST_YEAR[months];
-			r = { member: true, credits: c, verifiable: v, categories: months === 1 ? 0 : 2, ethics: true, why: `Your first year: ${months} month${months === 1 ? '' : 's'} as a member.` };
+			rule = { member: true, credits: c, verifiable: v, categories: months === 1 ? 0 : 2, ethics: true, why: `Your first year: ${months} month${months === 1 ? '' : 's'} as a member.` };
 		}
 		const o = overrides && overrides[year];
-		if (o) r = { member: true, old: r.old, credits: num(o.credits) === '' ? r.credits : num(o.credits), verifiable: num(o.verifiable) === '' ? r.verifiable : num(o.verifiable), categories: num(o.categories) === '' ? r.categories : num(o.categories), ethics: o.ethics !== false, why: o.reason || 'Changed for this year.' };
-		return r;
+		if (o) rule = { member: true, old: rule.old, credits: toNumber(o.credits) === '' ? rule.credits : toNumber(o.credits), verifiable: toNumber(o.verifiable) === '' ? rule.verifiable : toNumber(o.verifiable), categories: toNumber(o.categories) === '' ? rule.categories : toNumber(o.categories), ethics: o.ethics !== false, why: o.reason || 'Changed for this year.' };
+		return rule;
 	}
 
 	// ── Earned ───────────────────────────────────
 
 	// Credits earned in each year and category, with yearly caps on textbooks and patents
 	function earned(entries) {
-		const out = {}, capped = {};
-		for (const e of entries) {
-			const y = yearOf(e);
-			if (!y) continue;
-			out[y] = out[y] || {};
-			let c = credits(e);
-			const k = e.cat === 'technical' && kind(e.kind);
+		const totals = {}, capped = {};
+		for (const entry of entries) {
+			const year = yearOf(entry);
+			if (!year) continue;
+			totals[year] = totals[year] || {};
+			let c = credits(entry);
+			const k = entry.cat === 'technical' && kind(entry.kind);
 			if (k && k.cap) {
-				const key = y + k.id, used = capped[key] || 0;
+				const key = year + k.id, used = capped[key] || 0;
 				c = Math.max(0, Math.min(c, k.cap - used));
 				capped[key] = used + c;
 			}
-			out[y][e.cat] = round((out[y][e.cat] || 0) + c);
+			totals[year][entry.cat] = round((totals[year][entry.cat] || 0) + c);
 		}
-		return out;
+		return totals;
 	}
-	const ethicsHours = (entries, y) => round(entries.filter(e => e.ethics && yearOf(e) === y && cat(e.cat) && cat(e.cat).verifiable).reduce((n, e) => n + (num(e.hours) || 0), 0));
+	const ethicsHours = (entries, y) => round(entries.filter(e => e.ethics && yearOf(e) === y && category(e.cat) && category(e.cat).verifiable).reduce((n, e) => n + (toNumber(e.hours) || 0), 0));
 
 	// ── Claims and the bank ──────────────────────
 	// You report only what you need each year, and bank the rest for up to two years (section 4.4).
@@ -140,12 +140,12 @@ const R = (function () {
 	const claimTotals = claim => {
 		const byCat = {};
 		for (const cats of Object.values(claim)) for (const [c, v] of Object.entries(cats)) if (v > 0 && c !== 'ethics') byCat[c] = round((byCat[c] || 0) + v);
-		return { total: sumClaim(claim, () => true), verifiable: sumClaim(claim, c => cat(c) && cat(c).verifiable), categories: Object.keys(byCat).length, byCat };
+		return { total: sumClaim(claim, () => true), verifiable: sumClaim(claim, c => category(c) && category(c).verifiable), categories: Object.keys(byCat).length, byCat };
 	};
 
 	// What to claim: the oldest credits first, so the fewest expire. Verifiable credits go toward
 	// the verifiable minimum; past that, other credits are used first, to keep verifiable ones banked.
-	function suggest(req, avail, year) {
+	function suggest(required, avail, year) {
 		const claim = {}, years = [year - 2, year - 1, year];
 		const left = {};
 		for (const y of years) left[y] = Object.assign({}, avail[y] || {});
@@ -159,10 +159,10 @@ const R = (function () {
 		};
 		const ver = CATS.filter(c => c.verifiable).map(c => c.id), non = CATS.filter(c => !c.verifiable).map(c => c.id);
 		let got = 0, gotV = 0;
-		for (const y of years) for (const c of ver) if (gotV < req.verifiable) { const n = take(y, c, req.verifiable - gotV); gotV += n; got += n; }
-		for (const y of years) for (const c of non.concat(ver)) if (got < req.credits) got += take(y, c, req.credits - got);
+		for (const y of years) for (const c of ver) if (gotV < required.verifiable) { const n = take(y, c, required.verifiable - gotV); gotV += n; got += n; }
+		for (const y of years) for (const c of non.concat(ver)) if (got < required.credits) got += take(y, c, required.credits - got);
 		// Enough categories: swap in a credit from another category, taken from the biggest one
-		for (let guard = 0; claimTotals(claim).categories < req.categories && guard < 5; guard++) {
+		for (let guard = 0; claimTotals(claim).categories < required.categories && guard < 5; guard++) {
 			const t = claimTotals(claim), unused = CATS.map(c => c.id).filter(c => !t.byCat[c]);
 			let added = 0;
 			for (const y of years) for (const c of unused) if (!added) added = take(y, c, 1);
@@ -172,8 +172,8 @@ const R = (function () {
 			let back = added;
 			for (const c of big) for (const y of years.slice().reverse()) {
 				if (back <= 0 || !(claim[y] && claim[y][c])) continue;
-				if (cat(c).verifiable && claimTotals(claim).verifiable - Math.min(back, claim[y][c]) < req.verifiable) continue;
-				if (claimTotals(claim).total - back < req.credits) { back = 0; continue; }
+				if (category(c).verifiable && claimTotals(claim).verifiable - Math.min(back, claim[y][c]) < required.verifiable) continue;
+				if (claimTotals(claim).total - back < required.credits) { back = 0; continue; }
 				const n = Math.min(back, claim[y][c]);
 				claim[y][c] = round(claim[y][c] - n); left[y][c] = round((left[y][c] || 0) + n); back = round(back - n);
 				if (!claim[y][c]) delete claim[y][c];
@@ -188,7 +188,7 @@ const R = (function () {
 	function ledger(entries, settings, overrides, recorded, upTo) {
 		const carried = entries.filter(carriedFor);
 		entries = entries.filter(e => !carriedFor(e));
-		const E = earned(entries);
+		const earnedByYear = earned(entries);
 		const shown = earned(entries.concat(carried));  // what each year earned, including carried credits
 		const joined = settings && settings.joined ? Number(String(settings.joined).slice(0, 4)) : 0;
 		const firstData = Math.min(...Object.keys(shown).map(Number).concat(Object.keys(recorded || {}).map(Number)).concat([upTo]));
@@ -196,25 +196,25 @@ const R = (function () {
 		const left = {};  // credits earned and not yet claimed: left[year][cat]
 		const years = {};
 		const firstAll = Math.min(first, firstData, ...carried.map(yearOf));
-		for (let y = firstAll; y <= upTo; y++) {
-			left[y] = Object.assign({}, E[y] || {});
+		for (let year = firstAll; year <= upTo; year++) {
+			left[year] = Object.assign({}, earnedByYear[year] || {});
 			// Carried credits join the bank in the year they were still banked going into
-			for (const e of carried) if (carriedFor(e) === y) { const fy = yearOf(e); left[fy] = left[fy] || {}; left[fy][e.cat] = round((left[fy][e.cat] || 0) + credits(e)); }
-			const req = requirement(y, settings, overrides);
-			const same = fy => isOld(fy) === isOld(y);  // credits never cross between the two programs
-			if (req.old) {
-				const rep = (recorded && recorded[y] && recorded[y][y]) || {}, t = oldTotals(rep), eh = ethicsHours(entries, y), has = Object.keys(rep).length > 0;
-				years[y] = {
-					year: y, req, old: true, reported: rep, recorded: has, earned: shown[y] || {}, earnedTotal: round(Object.values(shown[y] || {}).reduce((a, b) => a + b, 0)), carried: false, avail: {}, claim: {}, over: [], expiring: {}, bank: {},
+			for (const e of carried) if (carriedFor(e) === year) { const fy = yearOf(e); left[fy] = left[fy] || {}; left[fy][e.cat] = round((left[fy][e.cat] || 0) + credits(e)); }
+			const required = requirement(year, settings, overrides);
+			const same = fy => isOld(fy) === isOld(year);  // credits never cross between the two programs
+			if (required.old) {
+				const rep = (recorded && recorded[year] && recorded[year][year]) || {}, t = oldTotals(rep), eh = ethicsHours(entries, year), has = Object.keys(rep).length > 0;
+				years[year] = {
+					year: year, req: required, old: true, reported: rep, recorded: has, earned: shown[year] || {}, earnedTotal: round(Object.values(shown[year] || {}).reduce((a, b) => a + b, 0)), carried: false, avail: {}, claim: {}, over: [], expiring: {}, bank: {},
 					totals: { total: t.total, verifiable: 0, categories: t.categories }, ethicsHours: Math.max(eh, t.ethics ? 1 : 0),
-					met: { credits: t.total >= req.credits - 0.001, verifiable: true, categories: t.categories >= req.categories, ethics: !req.ethics || t.ethics || eh >= 1 },
+					met: { credits: t.total >= required.credits - 0.001, verifiable: true, categories: t.categories >= required.categories, ethics: !required.ethics || t.ethics || eh >= 1 },
 				};
 				continue;
 			}
 			const avail = {};
-			for (const fy of [y - 2, y - 1, y]) if (left[fy] && same(fy)) avail[fy] = Object.assign({}, left[fy]);
-			const rec = recorded && recorded[y];
-			const claim = rec ? rec : (req.member ? suggest(req, avail, y) : {});
+			for (const fy of [year - 2, year - 1, year]) if (left[fy] && same(fy)) avail[fy] = Object.assign({}, left[fy]);
+			const recordedYear = recorded && recorded[year];
+			const claim = recordedYear ? recordedYear : (required.member ? suggest(required, avail, year) : {});
 			const over = [];
 			for (const [fy, cats] of Object.entries(claim)) for (const [c, v] of Object.entries(cats)) {
 				if (c === 'ethics') continue;
@@ -222,19 +222,19 @@ const R = (function () {
 				if (v > have + 0.001) over.push({ year: Number(fy), cat: c, by: round(v - have) });
 				if (left[fy]) left[fy][c] = round(Math.max(0, have - v));
 			}
-			const t = claimTotals(claim), ethicsTicked = !!(rec && rec[y] && rec[y].ethics), eh = Math.max(ethicsHours(entries, y), ethicsTicked ? 1 : 0);
+			const t = claimTotals(claim), ethicsTicked = !!(recordedYear && recordedYear[year] && recordedYear[year].ethics), ethicsCount = Math.max(ethicsHours(entries, year), ethicsTicked ? 1 : 0);
 			const expiring = {};
-			if (left[y - 2] && same(y - 2)) for (const [c, v] of Object.entries(left[y - 2])) if (v > 0) expiring[c] = v;
+			if (left[year - 2] && same(year - 2)) for (const [c, v] of Object.entries(left[year - 2])) if (v > 0) expiring[c] = v;
 			const bank = {};
-			for (const fy of [y - 1, y]) if (left[fy] && same(fy)) for (const [c, v] of Object.entries(left[fy])) if (v > 0) { bank[fy] = bank[fy] || {}; bank[fy][c] = v; }
-			years[y] = {
-				year: y, req, earned: shown[y] || {}, earnedTotal: round(Object.values(shown[y] || {}).reduce((a, b) => a + b, 0)), carried: carried.filter(e => yearOf(e) === y).length > 0, avail, claim, recorded: !!rec, totals: t, ethicsHours: eh, over,
-				met: { credits: t.total >= req.credits - 0.001, verifiable: t.verifiable >= req.verifiable - 0.001, categories: t.categories >= req.categories, ethics: !req.ethics || eh >= 1 || ethicsTicked },
+			for (const fy of [year - 1, year]) if (left[fy] && same(fy)) for (const [c, v] of Object.entries(left[fy])) if (v > 0) { bank[fy] = bank[fy] || {}; bank[fy][c] = v; }
+			years[year] = {
+				year: year, req: required, earned: shown[year] || {}, earnedTotal: round(Object.values(shown[year] || {}).reduce((a, b) => a + b, 0)), carried: carried.filter(e => yearOf(e) === year).length > 0, avail, claim, recorded: !!recordedYear, totals: t, ethicsHours: ethicsCount, over,
+				met: { credits: t.total >= required.credits - 0.001, verifiable: t.verifiable >= required.verifiable - 0.001, categories: t.categories >= required.categories, ethics: !required.ethics || ethicsCount >= 1 || ethicsTicked },
 				expiring, bank,
 			};
 		}
 		return years;
 	}
 
-	return { OLD_UNTIL, OLD_CATS, isOld, oldTotals, anyCatFrom, carriedFor, CATS, KINDS, cat, kind, catFrom, num, round, fmt, credits, requirement, monthsInFirstYear, earned, ethicsHours, suggest, ledger, claimTotals, yearOf };
+	return { OLD_UNTIL, OLD_CATS, isOld, oldTotals, anyCatFrom, carriedFor, CATS, KINDS, category, kind, catFrom, toNumber, round, format, credits, requirement, monthsInFirstYear, earned, ethicsHours, suggest, ledger, claimTotals, yearOf };
 })();

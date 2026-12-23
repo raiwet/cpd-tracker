@@ -218,7 +218,7 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .requirement-fields label { margin: 0; }
 .requirement-fields input { text-align: right; }
 .requirement-preview { font-weight: 600; }
-#req-year { width: auto; min-width: 9rem; }
+#requirement-year { width: auto; min-width: 9rem; }
 #year-csv { display: inline-flex; align-items: center; gap: 0.5rem; }
 #year-csv svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -251,12 +251,12 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .tool button.danger.danger.danger { border-color: var(--danger); background: var(--danger); color: var(--danger-ink); font-weight: 600; }
 .tool button.danger.danger.danger:hover { background: color-mix(in srgb, var(--danger) 88%, #000); }
 dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
-#del-what { line-height: 1.5; }
+#delete-what { line-height: 1.5; }
 
 /* Activities: List or Table on the left, Add activity on the right */
 .history-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; }
-.tool #add-new { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 1.2rem 0 1rem; }
-#add-new svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.tool #add-activity { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 1.2rem 0 1rem; }
+#add-activity svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 /* The activity you just changed, shown briefly */
 @keyframes flash { from { background: color-mix(in srgb, var(--brand) 22%, transparent); } to { background: transparent; } }
 .flash, .flash > td { animation: flash 2.2s ease-out; }
@@ -271,7 +271,7 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 @media (max-width: 600px) {
 	.history-top { flex-wrap: nowrap; }
 	.history-top .views { flex: 1 1 auto; }
-	.tool #add-new { flex: none; padding: 0 1rem 0 0.85rem; }
+	.tool #add-activity { flex: none; padding: 0 1rem 0 0.85rem; }
 	.wide-only { display: none; }
 }
 
@@ -320,7 +320,7 @@ dialog.small-dialog { width: min(28rem, calc(100% - 1.5rem)); }
 .designation-from > span:first-child { color: var(--text-muted); }
 .designation-from .iso-date, .designation-from input { flex: 1; min-width: 0; }
 .tool .designation-rows.locked button.icon-btn.icon-btn { display: none; }
-#des-add { margin-top: 0.6rem; }
+#add-designation { margin-top: 0.6rem; }
 @media (max-width: 460px) { .designation-row { flex-wrap: wrap; } .designation-row > input { flex-basis: 100%; } }
 .tool .designation-row label.designation-from { display: flex; flex-direction: row; align-items: center; }
 .tool .designation-row input { min-height: 48px; box-sizing: border-box; }

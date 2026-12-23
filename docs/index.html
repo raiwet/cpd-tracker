@@ -65,13 +65,13 @@
 
 			<!-- ── Log an activity ─────────────────── -->
 			<section id="view-log" class="side-split">
-				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
+				<div class="editing" id="editing" hidden><span id="editing-name"></span></div>
 				<div class="field-pair">
 					<div><label for="date">Date</label><input id="date" type="date"></div>
-					<div><label for="end">Ended <span class="muted" style="font-weight: 400">(optional)</span></label><input id="end" type="date"></div>
+					<div><label for="end-date">Ended <span class="muted" style="font-weight: 400">(optional)</span></label><input id="end-date" type="date"></div>
 				</div>
 				<div><label for="title">Activity</label><input id="title" type="text" maxlength="200" autocomplete="off" placeholder="APEGS Ethics Module 2, Conflict of Interest"></div>
-				<div><label for="org">Organizer or provider <span class="muted" style="font-weight: 400">(optional)</span></label><input id="org" type="text" maxlength="120" autocomplete="off"></div>
+				<div><label for="organizer">Organizer or provider <span class="muted" style="font-weight: 400">(optional)</span></label><input id="organizer" type="text" maxlength="120" autocomplete="off"></div>
 				<div>
 					<label for="location">Location <span class="muted" style="font-weight: 400">(optional)</span></label>
 					<div class="place-row">
@@ -80,10 +80,10 @@
 					</div>
 					<p class="small muted" id="locate-status" role="status"></p>
 				</div>
-				<div role="group" aria-labelledby="cat-label">
-					<span class="label" id="cat-label">Category</span>
-					<div class="choices categories" id="cats" data-unpick></div>
-					<p class="hint muted" id="cat-hint"></p>
+				<div role="group" aria-labelledby="category-label">
+					<span class="label" id="category-label">Category</span>
+					<div class="choices categories" id="category-choices" data-unpick></div>
+					<p class="hint muted" id="category-hint"></p>
 				</div>
 				<div id="kind-box" hidden><label for="kind">What kind</label><select id="kind"></select></div>
 				<div>
@@ -95,13 +95,13 @@
 					<label class="check"><input type="checkbox" class="box-check" id="ethics"> Ethics training</label>
 					<p class="hint muted">Counts toward the year's verifiable ethics hour.</p>
 				</div>
-				<div><label for="verif" id="verif-label">Evidence of completion <span class="muted" style="font-weight: 400">(certificate, transcript, agenda, or a file name)</span></label><input id="verif" type="text" autocomplete="off"></div>
-				<div><label for="verif-link">Link to the evidence <span class="muted" style="font-weight: 400">(optional: where the file is stored)</span></label><input id="verif-link" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
+				<div><label for="evidence" id="evidence-label">Evidence of completion <span class="muted" style="font-weight: 400">(certificate, transcript, agenda, or a file name)</span></label><input id="evidence" type="text" autocomplete="off"></div>
+				<div><label for="evidence-link">Link to the evidence <span class="muted" style="font-weight: 400">(optional: where the file is stored)</span></label><input id="evidence-link" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
 				<div><label for="notes">Notes <span class="muted" style="font-weight: 400">(optional)</span></label><textarea id="notes" rows="2"></textarea></div>
 				<div class="row">
 					<button type="button" class="main" id="save">Add activity</button>
-					<button type="button" id="cancel" hidden>Cancel</button>
-					<button type="button" id="clear" hidden>Clear</button>
+					<button type="button" id="cancel-edit" hidden>Cancel</button>
+					<button type="button" id="clear-form" hidden>Clear</button>
 				</div>
 				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this activity</button></div>
 				<div class="log-summary side" id="log-summary"></div>
@@ -115,18 +115,18 @@
 					<label><input type="radio" name="layout" value="list" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Detailed</span></label>
 					<label><input type="radio" name="layout" value="table"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Table</span></label>
 				</div>
-				<button type="button" class="main" id="add-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add<span class="wide-only"> activity</span></span></button>
+				<button type="button" class="main" id="add-activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add<span class="wide-only"> activity</span></span></button>
 				</div>
 				</div>
 				<p class="muted small" id="table-note" hidden>Laid out like APEGS's Annual Activity Tracker, in date order. The link opens the evidence, the pencil changes an activity, the bin deletes it.</p>
 				<div id="list-box">
 					<div class="filters">
 						<div class="search-row" role="search"><input id="search" type="text" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"></div>
-						<select id="filter-cat" aria-label="Category"></select>
+						<select id="filter-category" aria-label="Category"></select>
 					</div>
 					<p class="found muted" id="found" role="status"></p>
 					<div id="history"></div>
-					<div class="row"><button type="button" id="more" hidden>Show more</button></div>
+					<div class="row"><button type="button" id="more-history" hidden>Show more</button></div>
 				</div>
 				<div id="table-box" hidden>
 					<div id="table-body"></div>
@@ -155,10 +155,10 @@
 				<button type="button" id="open-user"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>User</span></button>
 			</div>
 
-			<div class="drop-zone" id="drop" hidden><div>Drop your APEGS tracker or a CSV to import it</div></div>
+			<div class="drop-zone" id="drop-zone" hidden><div>Drop your APEGS tracker or a CSV to import it</div></div>
 
 			<!-- ── Importing ───────────────────────── -->
-			<dialog id="importer" aria-labelledby="import-title">
+			<dialog id="import-dialog" aria-labelledby="import-title">
 				<div class="dialog-head"><h2 id="import-title">Import</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<p id="import-text" role="status"></p>
@@ -175,8 +175,8 @@
 					<h3 style="margin-top: 0">Saving</h3>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
 					<p class="muted">Keeps your log on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
-					<div><label for="url">Script address</label><input id="url" data-copy type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-					<div><label for="key">Key</label><input id="key" data-copy type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="sheet-url">Script address</label><input id="sheet-url" data-copy type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="sheet-key">Key</label><input id="sheet-key" data-copy type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
@@ -202,16 +202,16 @@
 				<div class="dialog-body">
 					<section class="part">
 					<p class="muted">Your details, for the printed report. The date you joined sets your first year's requirement: APEGS prorates it by the months you were a member that year.</p>
-					<div><label for="set-name">Name</label><input id="set-name" type="text" autocomplete="name"></div>
+					<div><label for="member-name">Name</label><input id="member-name" type="text" autocomplete="name"></div>
 					<div class="field-pair">
-						<div><label for="set-number">Member number</label><input id="set-number" type="text" autocomplete="off" data-copy></div>
-						<div><label for="set-joined">Joined APEGS</label><input id="set-joined" type="date"></div>
+						<div><label for="member-number">Member number</label><input id="member-number" type="text" autocomplete="off" data-copy></div>
+						<div><label for="member-joined">Joined APEGS</label><input id="member-joined" type="date"></div>
 					</div>
-					<div role="group" aria-labelledby="des-label">
-						<span class="label" id="des-label">Designation <span class="muted" style="font-weight: 400">(optional)</span></span>
+					<div role="group" aria-labelledby="designation-label">
+						<span class="label" id="designation-label">Designation <span class="muted" style="font-weight: 400">(optional)</span></span>
 						<p class="hint muted">Add each one with the date it started, like GIT and later P.Geo. Each year's report prints the designation you held that year.</p>
-						<div class="designation-rows" id="des-rows"></div>
-						<button type="button" class="link" id="des-add">Add a designation</button>
+						<div class="designation-rows" id="designation-rows"></div>
+						<button type="button" class="link" id="add-designation">Add a designation</button>
 					</div>
 					<div class="row"><button type="button" class="main" id="save-details">Save</button><button type="button" id="edit-details">Edit</button></div>
 					<p class="muted" id="details-status" role="status"></p>
@@ -220,12 +220,12 @@
 			</dialog>
 
 			<!-- ── Deleting an activity ────────────── -->
-			<dialog id="del-dialog" class="small-dialog" aria-labelledby="del-title">
-				<div class="dialog-head"><h2 id="del-title">Delete this activity?</h2><button type="button" data-close>Cancel</button></div>
+			<dialog id="delete-dialog" class="small-dialog" aria-labelledby="delete-title">
+				<div class="dialog-head"><h2 id="delete-title">Delete this activity?</h2><button type="button" data-close>Cancel</button></div>
 				<div class="dialog-body">
-					<p id="del-what"></p>
+					<p id="delete-what"></p>
 					<p class="muted small">It's removed here and from your Google Sheet or Excel file. You can undo it for a few seconds afterwards.</p>
-					<div class="row"><button type="button" class="danger" id="del-go">Delete</button><button type="button" id="del-cancel">Keep it</button></div>
+					<div class="row"><button type="button" class="danger" id="delete-confirm">Delete</button><button type="button" id="delete-cancel">Keep it</button></div>
 				</div>
 			</dialog>
 
@@ -234,27 +234,27 @@
 				<div class="dialog-head"><h2 id="clear-title">Clear the form?</h2><button type="button" data-close>Cancel</button></div>
 				<div class="dialog-body">
 					<p>Everything you've typed for this activity will be cleared. Nothing you've already added changes.</p>
-					<div class="row"><button type="button" class="danger" id="clear-go">Clear</button><button type="button" id="clear-keep">Keep typing</button></div>
+					<div class="row"><button type="button" class="danger" id="clear-confirm">Clear</button><button type="button" id="clear-cancel">Keep typing</button></div>
 				</div>
 			</dialog>
 
 			<!-- ── Requirements for one year ───────── -->
-			<dialog id="req-dialog" aria-labelledby="req-title">
-				<div class="dialog-head"><h2 id="req-title">Adjust annual requirements</h2><button type="button" data-close>Cancel</button></div>
+			<dialog id="requirement-dialog" aria-labelledby="requirement-title">
+				<div class="dialog-head"><h2 id="requirement-title">Adjust annual requirements</h2><button type="button" data-close>Cancel</button></div>
 				<div class="dialog-body">
 					<p class="muted">Most years need 30 credits, 12 of them verifiable, from at least 2 categories, plus an hour of verifiable ethics. If APEGS approved something different for a year (a variation for leave or illness, say), set it here. Your first year is worked out from the date you joined, so it doesn't need this.</p>
-					<div><label for="req-year">Which year</label><select id="req-year"></select></div>
-					<p class="muted" id="req-standard"></p>
+					<div><label for="requirement-year">Which year</label><select id="requirement-year"></select></div>
+					<p class="muted" id="requirement-standard"></p>
 					<p>What APEGS needs from you that year:</p>
 					<div class="requirement-fields">
-						<label for="req-credits">Credits in total</label><input id="req-credits" type="text" inputmode="decimal">
-						<label for="req-verifiable">Of those, verifiable</label><input id="req-verifiable" type="text" inputmode="decimal">
-						<label for="req-categories">From how many categories</label><input id="req-categories" type="text" inputmode="numeric">
+						<label for="required-credits">Credits in total</label><input id="required-credits" type="text" inputmode="decimal">
+						<label for="required-verifiable">Of those, verifiable</label><input id="required-verifiable" type="text" inputmode="decimal">
+						<label for="required-categories">From how many categories</label><input id="required-categories" type="text" inputmode="numeric">
 					</div>
-					<label class="check"><input type="checkbox" id="req-ethics" checked> An hour of verifiable ethics</label>
-					<div><label for="req-reason">Why <span class="muted" style="font-weight: 400">(optional, shown on the year)</span></label><input id="req-reason" type="text" placeholder="Variation approved in May for parental leave"></div>
-					<p class="requirement-preview" id="req-preview" role="status"></p>
-					<div class="row"><button type="button" class="main" id="req-add">Save</button><button type="button" class="quiet" id="req-remove" hidden>Go back to the standard requirements</button></div>
+					<label class="check"><input type="checkbox" id="required-ethics" checked> An hour of verifiable ethics</label>
+					<div><label for="requirement-reason">Why <span class="muted" style="font-weight: 400">(optional, shown on the year)</span></label><input id="requirement-reason" type="text" placeholder="Variation approved in May for parental leave"></div>
+					<p class="requirement-preview" id="requirement-preview" role="status"></p>
+					<div class="row"><button type="button" class="main" id="requirement-save">Save</button><button type="button" class="quiet" id="requirement-remove" hidden>Go back to the standard requirements</button></div>
 				</div>
 			</dialog>
 

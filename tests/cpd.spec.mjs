@@ -5,7 +5,7 @@ async function add(page, title, { date, cat = 0, hours = 2, ethics = false } = {
 	await page.click('label:has(input[value="log"])');
 	if (date) await page.fill('#date', date);
 	await page.fill('#title', title);
-	await page.evaluate(i => { const r = document.querySelectorAll('[name=cat]')[i]; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }, cat);
+	await page.evaluate(i => { const r = document.querySelectorAll('[name=category]')[i]; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }, cat);
 	await page.fill('#hours', String(hours));
 	if (ethics) await page.check('#ethics', { force: true });
 	await page.click('#save');
@@ -34,7 +34,7 @@ test.describe('CPD Tracker', () => {
 	test('the first year is prorated from the date joined', async ({ page }) => {
 		await page.goto('./');
 		await page.click('#open-user');
-		await page.fill('#set-joined', '2021-09-14');
+		await page.fill('#member-joined', '2021-09-14');
 		await page.click('#save-details');
 		await expect(page.locator('#details-status')).toContainText('In 2021 you needed 27.0 credits');
 	});
@@ -42,7 +42,7 @@ test.describe('CPD Tracker', () => {
 	test('years before 2024 record what was reported', async ({ page }) => {
 		await page.goto('./');
 		await page.click('#open-user');
-		await page.fill('#set-joined', '2021-09-14');
+		await page.fill('#member-joined', '2021-09-14');
 		await page.click('#save-details');
 		await page.click('#user [data-close]');
 		await page.click('label:has(input[value="years"])');
@@ -59,7 +59,7 @@ test.describe('CPD Tracker', () => {
 	test('a 2024+ year can be entered by hand, with the ethics hour', async ({ page }) => {
 		await page.goto('./');
 		await page.click('#open-user');
-		await page.fill('#set-joined', '2021-09-14');  // so 2025 is in the year list
+		await page.fill('#member-joined', '2021-09-14');  // so 2025 is in the year list
 		await page.click('#save-details');
 		await page.click('#user [data-close]');
 		await page.click('label:has(input[value="years"])');
@@ -78,10 +78,10 @@ test.describe('CPD Tracker', () => {
 		await page.click('label:has(input[value="history"])');
 		await page.click('label:has(input[value="table"])');
 		await page.locator('tr[data-id] .tools button').nth(1).click();
-		await page.click('#del-cancel');
+		await page.click('#delete-cancel');
 		expect(await titles(page)).toContain('Delete me');
 		await page.locator('tr[data-id] .tools button').nth(1).click();
-		await page.click('#del-go');
+		await page.click('#delete-confirm');
 		await expect.poll(() => titles(page)).not.toContain('Delete me');
 		await page.click('#toast-undo');
 		await expect.poll(() => titles(page)).toContain('Delete me');
@@ -123,10 +123,10 @@ test.describe('CPD Tracker', () => {
 	test('an evidence link opens from both views', async ({ page }) => {
 		await page.goto('./');
 		await page.fill('#title', 'Linked course');
-		await page.evaluate(() => { const r = document.querySelector('[name=cat]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); });
+		await page.evaluate(() => { const r = document.querySelector('[name=category]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); });
 		await page.fill('#hours', '3');
-		await page.fill('#verif', 'Certificate');
-		await page.fill('#verif-link', 'drive.google.com/file/d/abc/view');  // https:// added
+		await page.fill('#evidence', 'Certificate');
+		await page.fill('#evidence-link', 'drive.google.com/file/d/abc/view');  // https:// added
 		await page.click('#save');
 		await page.click('label:has(input[value="history"])');
 		await page.click('label:has(input[name=layout][value="list"])');
@@ -140,8 +140,8 @@ test.describe('CPD Tracker', () => {
 	test('tapping an organizer or category filters Detailed, and Clear filter shows all', async ({ page }) => {
 		await page.goto('./');
 		for (const [title, org, cat] of [['Ethics module', 'APEGS', 0], ['Core logging', 'SGS', 0], ['Webinar', 'APEGS', 3]]) {
-			await page.fill('#title', title); await page.fill('#org', org);
-			await page.evaluate(i => { const r = document.querySelectorAll('[name=cat]')[i]; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }, cat);
+			await page.fill('#title', title); await page.fill('#organizer', org);
+			await page.evaluate(i => { const r = document.querySelectorAll('[name=category]')[i]; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }, cat);
 			await page.fill('#hours', '1.25'); await page.click('#save');
 		}
 		await page.click('label:has(input[value="history"])');
