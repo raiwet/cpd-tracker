@@ -175,4 +175,17 @@ test.describe('CPD Tracker', () => {
 		await expect(page.locator('.year-status')).toContainText(`Starts January 1, ${next}`);
 		await expect(page.locator('#plan-area')).toBeVisible();  // the plan can be started
 	});
+	test('on a phone, the Year box hides while the tabs are pinned', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 700 });
+		await page.goto('./');
+		for (let i = 0; i < 6; i++) await add(page, 'Course ' + i);
+		await page.click('label:has(input[value="history"])');
+		await page.evaluate(() => scrollTo(0, 0));
+		await expect(page.locator('#year')).toBeVisible();  // at the top of the page it shows
+		await page.evaluate(() => scrollTo(0, 600));
+		await expect(page.locator('.top-row')).toHaveClass(/stuck/);
+		await expect(page.locator('#year')).toBeHidden();
+		await page.evaluate(() => scrollTo(0, 0));
+		await expect(page.locator('#year')).toBeVisible();
+	});
 });
