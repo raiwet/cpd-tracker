@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, today, growToFit, pencilButton, binButton, say, ask, askDelete, connectionSettings, download, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, growToFit, pencilButton, binButton, saved, savedConnection, saveRows, replaceRows, deleteRows, view, say, ask, askDelete, connectionSettings, download, downloadCsv, parseCSV, importer, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'cpd-tracker', CONNECTION_KEY = 'cpd-sheet';
 	const thisYear = () => Number(today().slice(0, 4));
 	const niceDate = date => Tracker.niceDate(date, { alwaysYear: true });
@@ -17,39 +17,26 @@
 
 	// ── What's kept on this device ───────────────
 
-	let data;
-	try { data = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
-	data = Object.assign({ entries: {}, claims: {}, plans: {}, settings: {}, reqs: {}, queue: [], lastSync: 0 }, data || {});
-	// What's saved has a version. When its shape changes, raise DATA_VERSION and upgrade older
-	// data here, one version at a time (if (data.v < 2) { …; data.v = 2; }), so nothing saved is lost.
-	const DATA_VERSION = 1;
-	if (!(data.v >= 1)) data.v = 1;  // saved before versions were added
-	if (data.v > DATA_VERSION) console.warn('Saved by a newer version of this tool; it may not all show here.');
+	const { data, keep } = saved(STORAGE_KEY, { entries: {}, claims: {}, plans: {}, settings: {}, reqs: {}, queue: [], lastSync: 0 });
 	// When settings, each year's claim and requirements last changed, and activities deleted:
 	// a full backup carries these, so the newer of two computers' versions wins
 	data.stamps = Object.assign({ settings: '', claims: {}, reqs: {} }, data.stamps || {});
 	data.deleted = data.deleted || {};
 	const stamp = (kind, y) => { const now = new Date().toISOString(); if (y === undefined) data.stamps[kind] = now; else data.stamps[kind][y] = now; };
-	let connection = { url: '', key: '' };
-	try { connection = Object.assign(connection, JSON.parse(localStorage.getItem(CONNECTION_KEY))); } catch (e) {}
-	const keep = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
-	const keepConnection = () => { try { localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection)); } catch (e) {} };
-	// Activities save one by one; claims, plans, settings and requirements are each saved as a whole
-	const queue = (op, later) => syncer.queue(op, later);  // waits for the next save or sync (sync.js)
+	const connection = savedConnection(CONNECTION_KEY);
 	const list = () => Object.values(data.entries).sort((a, b) => b.date.localeCompare(a.date) || (b.updated || '').localeCompare(a.updated || ''));
 
 	// ── Saving and syncing ───────────────────────
 	// The shared sync.js: a Google Sheet, an Excel file or a JSON file on this computer. This says how
 	// changes become rows (changeToRows) and how what comes back is merged in (apply).
 
-	const columnNames = c => c.map(x => x[0]), formats = c => c.map(x => x[1]);
 	function changeToRows(op) {
-		if (op.type === 'save') return data.entries[op.id] && { action: 'save', table: Sheet.ACTIVITIES, headers: columnNames(Sheet.COLUMNS), formats: formats(Sheet.COLUMNS), rows: [Sheet.row(data.entries[op.id])] };
-		if (op.type === 'delete') return { action: 'delete', table: Sheet.ACTIVITIES, id: 'Entry ID', ids: [op.id] };
-		if (op.type === 'claims') return { action: 'replace', table: Sheet.CLAIMS, headers: columnNames(Sheet.CLAIM_COLUMNS), formats: formats(Sheet.CLAIM_COLUMNS), rows: Sheet.claimRows(data.claims) };
-		if (op.type === 'plans') return { action: 'replace', table: Sheet.PLANS, headers: columnNames(Sheet.PLAN_COLUMNS), formats: formats(Sheet.PLAN_COLUMNS), rows: Sheet.planRows(data.plans) };
-		if (op.type === 'settings') return { action: 'replace', table: Sheet.SETTINGS, headers: columnNames(Sheet.SETTING_COLUMNS), formats: formats(Sheet.SETTING_COLUMNS), rows: Sheet.settingRows(data.settings) };
-		if (op.type === 'reqs') return { action: 'replace', table: Sheet.REQUIREMENTS, headers: columnNames(Sheet.REQUIREMENT_COLUMNS), formats: formats(Sheet.REQUIREMENT_COLUMNS), rows: Sheet.requirementRows(data.reqs) };
+		if (op.type === 'save') return data.entries[op.id] && saveRows(Sheet.ACTIVITIES, Sheet.COLUMNS, [Sheet.row(data.entries[op.id])]);
+		if (op.type === 'delete') return deleteRows(Sheet.ACTIVITIES, 'Entry ID', [op.id]);
+		if (op.type === 'claims') return replaceRows(Sheet.CLAIMS, Sheet.CLAIM_COLUMNS, Sheet.claimRows(data.claims));
+		if (op.type === 'plans') return replaceRows(Sheet.PLANS, Sheet.PLAN_COLUMNS, Sheet.planRows(data.plans));
+		if (op.type === 'settings') return replaceRows(Sheet.SETTINGS, Sheet.SETTING_COLUMNS, Sheet.settingRows(data.settings));
+		if (op.type === 'reqs') return replaceRows(Sheet.REQUIREMENTS, Sheet.REQUIREMENT_COLUMNS, Sheet.requirementRows(data.reqs));
 	}
 
 	// Before this used the shared layer, Excel was chosen with data.store: carry that over once
@@ -58,16 +45,12 @@
 	const syncer = ToolSync({
 		tool: STORAGE_KEY, name: 'CPD Tracker',
 		data: () => data, keep,
-		conn: { get: () => connection },
+		conn: connection,
 		toOps: changeToRows,
 		pull: () => [Sheet.ACTIVITIES, Sheet.CLAIMS, Sheet.PLANS, Sheet.SETTINGS, Sheet.REQUIREMENTS],
 		apply(tables, options) {
 			const t = tables, waiting = type => data.queue.some(op => op.type === type);
-			const fresh = Sheet.entriesFrom(t[Sheet.ACTIVITIES]);
-			for (const op of data.queue) {
-				if (op.type === 'save' && data.entries[op.id]) fresh[op.id] = data.entries[op.id];
-				if (op.type === 'delete') delete fresh[op.id];
-			}
+			const fresh = syncer.merge(Sheet.entriesFrom(t[Sheet.ACTIVITIES]), data.entries);
 			// After saving to an Excel file, or a new connection: anything newer here goes up, nothing is lost
 			const merging = options.merging;
 			if (merging) {
@@ -116,9 +99,7 @@
 		},
 		recallFile: f => f === 'xlsx' ? Workbook.recall() : null,  // the Excel file chosen before
 	});
-	const connected = () => syncer.connected();  // to a Sheet, or a file
-	const sync = () => syncer.run();
-	const showSync = () => syncer.show();
+	const { queue, run: sync, show: showSync, connected } = syncer;
 
 	// ── Working out each year ────────────────────
 
@@ -132,7 +113,6 @@
 
 	// ── Views ────────────────────────────────────
 
-	const view = () => document.querySelector('[name=view]:checked').value;
 	function showView() {
 		for (const v of ['log', 'history', 'years']) $('view-' + v).hidden = view() !== v;
 		renderAll();
@@ -848,12 +828,11 @@
 
 	const connectionPart = connectionSettings({
 		syncer,
-		get: () => connection,
-		set: changed => { connection = changed; keepConnection(); },
+		...connection,
 		syncing: 'Your CPD log is syncing', staying: 'Your log stays here',
 	});
 
-	const exportCsv = (entries, name) => downloadCsv([columnNames(Sheet.COLUMNS)].concat(entries.sort((a, b) => a.date.localeCompare(b.date)).map(Sheet.row)), name);
+	const exportCsv = (entries, name) => downloadCsv([Sheet.COLUMNS.map(column => column[0])].concat(entries.sort((a, b) => a.date.localeCompare(b.date)).map(Sheet.row)), name);
 	$('export').addEventListener('click', () => exportCsv(list(), `cpd-activities-${today()}.csv`));
 
 	// ── A full backup: everything, to carry between computers ──
@@ -1003,7 +982,7 @@
 
 	// A CSV: this tracker's own backup, or any file with Date, Activity, Category and Hours or Credits columns
 	function fromCsv(text) {
-		const rows = parseCsv(text);
+		const rows = parseCSV(text);
 		if (!rows.length) return [];
 		const head = rows[0].map(h => h.trim().toLowerCase()), at = n => n.map(x => head.indexOf(x)).find(i => i >= 0) ?? -1;
 		const ix = { id: at(['entry id']), updated: at(['updated']), logged: at(['logged']), lat: at(['latitude']), lng: at(['longitude']), date: at(['date', 'start date', 'start']), end: at(['end date', 'end']), title: at(['activity', 'completed activity', 'description', 'title']), org: at(['organizer', 'organiser', 'provider']), location: at(['location', 'place', 'city']), cat: at(['category']), kind: at(['kind']), hours: at(['hours', 'number of hours']), credits: at(['credits', 'number of credits earned']), ethics: at(['ethics']), verif: at(['verification', 'proof']), notes: at(['notes']) };
@@ -1027,32 +1006,10 @@
 		}
 		return entries;
 	}
-	function parseCsv(text) {
-		text = text.replace(/^\ufeff/, '');
-		const first = text.split(/\r?\n/, 1)[0], shownCount = ch => first.split(ch).length;
-		const sep = [',', ';', '\t'].reduce((a, b) => shownCount(b) > shownCount(a) ? b : a);
-		const rows = []; let cells = [], cell = '', quoted = false;
-		for (let i = 0; i < text.length; i++) {
-			const c = text[i];
-			if (quoted) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c; }
-			else if (c === '"' && cell === '') quoted = true;
-			else if (c === sep) { cells.push(cell); cell = ''; }
-			else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; cells.push(cell); rows.push(cells); cells = []; cell = ''; }
-			else cell += c;
-		}
-		if (cell !== '' || cells.length) { cells.push(cell); rows.push(cells); }
-		return rows.filter(r => r.some(c => c.trim() !== ''));
-	}
 
-	function showImport(text, more, ask) {
-		$('import-text').textContent = text;
-		$('import-more').textContent = more || '';
-		$('import-go').hidden = !ask;
-		$('import-cancel').textContent = ask ? 'Cancel' : 'Done';
-		if (!ask) pendingImport = null;
-		if (!$('import-dialog').open) $('import-dialog').showModal();
-	}
-	$('import-go').addEventListener('click', () => {
+	const importPopup = importer(importFiles);
+	const showImport = (text, more, asking) => { if (!asking) pendingImport = null; importPopup(text, { more, run: asking && bringIn }); };
+	function bringIn() {
 		if (!pendingImport) return;
 		if (pendingImport.merge) {
 			const text = mergeText(pendingImport.merge);
@@ -1082,13 +1039,7 @@
 		showImport(`Imported ${[n ? (n === 1 ? '1 new activity' : n + ' new activities') : '', u ? `${u} updated` : ''].filter(Boolean).join(' and ')}${claimYears.length ? `, and your claims for ${claimYears.join(', ')}` : ''}.`, (connected() ? 'They\u2019re syncing now. ' : '') + 'Check each year under Reporting, and set the date you joined APEGS under User if you haven\u2019t.');
 		renderAll();
 		sync();
-	});
-	$('import-cancel').addEventListener('click', () => { pendingImport = null; $('import-dialog').close(); });
-	$('import-pick').addEventListener('click', () => $('import-file').click());
-	$('import-file').addEventListener('change', () => { importFiles($('import-file').files); $('import-file').value = ''; });
-
-	// Dropping files anywhere on the page
-	dropFiles(importFiles);
+	}
 
 	// ── Starting up ──────────────────────────────
 
