@@ -185,7 +185,29 @@ test.describe('CPD Tracker', () => {
 		await page.evaluate(() => scrollTo(0, 600));
 		await expect(page.locator('.top-row')).toHaveClass(/stuck/);
 		await expect(page.locator('#year')).toBeHidden();
-		await page.evaluate(() => scrollTo(0, 0));
+		// An iPhone bounces past the end of the page, carrying the bars up a little: still pinned
+		await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); document.querySelector('main').style.transform = 'translateY(-40px)'; dispatchEvent(new Event('scroll')); });
+		await page.waitForTimeout(200);
+		await expect(page.locator('#year')).toBeHidden();
+		await page.evaluate(() => { document.querySelector('main').style.transform = ''; scrollTo(0, 0); });
 		await expect(page.locator('#year')).toBeVisible();
+	});
+
+	test('on a phone, the table headings stay over their columns as the rows scroll sideways', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 700 });
+		await page.goto('./');
+		await add(page, 'Core logging');
+		await page.click('label:has(input[value="history"])');
+		await page.click('label:has(input[name=layout][value="table"])');
+		const section = page.locator('.table-section').first();
+		const gap = () => section.evaluate(s => {
+			const th = s.querySelectorAll('.table-head-wrap th')[3], td = s.querySelector('.table-body-wrap tr').children[3];
+			return Math.round(th.getBoundingClientRect().left - td.getBoundingClientRect().left);
+		});
+		expect(await gap()).toBe(0);
+		await section.locator('.table-body-wrap').evaluate(w => { w.scrollLeft = 300; });
+		await expect.poll(gap).toBe(0);
+		await section.locator('.table-body-wrap').evaluate(w => { w.scrollLeft = 10000; });  // all the way
+		await expect.poll(gap).toBe(0);
 	});
 });

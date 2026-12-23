@@ -1,4 +1,6 @@
 /* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+@layer tool {  /* after the shared layers, before states (see tool.css) */
+
 :where(html) { --brand: #233f88; }
 @media (prefers-color-scheme: dark) { :where(html) { --brand: #8fb0ff; } }
 
@@ -65,6 +67,16 @@
 .tool .table-section-head.pin { margin: -0.35rem -25px 0; padding: 0.35rem 25px 0; }
 .table-section-head > .table-head-wrap { margin-top: 1rem; scrollbar-width: none; }
 .table-section-head > .table-head-wrap::-webkit-scrollbar { display: none; }
+/* The headings keep step with the rows as they scroll sideways, done by the browser where it can
+   (app.js does it elsewhere). The rows' sideways scroll drives the headings' slide: at the start
+   they're where they sit, at the end they've moved as far as the rows can go (--reach). */
+@supports (animation-timeline: --a) and (timeline-scope: --a) {
+	.table-section { timeline-scope: --rows; }
+	.table-section > .table-body-wrap { scroll-timeline: --rows x; }
+	.table-section-head > .table-head-wrap { overflow-x: hidden; }
+	.table-section-head > .table-head-wrap > table { animation: follow-rows linear both; animation-timeline: --rows; }
+}
+@keyframes follow-rows { to { transform: translateX(calc(-1 * var(--reach, 0px))); } }
 .tool .table-section > .table-body-wrap { margin-top: 0; }
 @media (max-width: 959px) { .table-wrap { margin-left: -25px; margin-right: -25px; padding: 0 25px; } }  /* scrolls right to the screen edges */
 .data-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -315,3 +327,5 @@ dialog .views.two-way { display: grid; grid-template-columns: repeat(2, 1fr); ma
 .shortcut-keys { display: grid; grid-template-columns: max-content 1fr; gap: 0.45rem 1rem; margin: 1rem 0 0.4rem; }
 @media (max-width: 560px) { .shortcut-keys { grid-template-columns: 1fr; gap: 0.1rem; } .shortcut-keys dd { color: var(--text-muted); } }
 kbd { display: inline-block; min-width: 1.4em; padding: 0.05rem 0.4rem; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-bottom-width: 2px; border-radius: 6px; background: var(--pill-bg); font-family: inherit; font-size: 0.85em; font-weight: 600; line-height: 1.4; text-align: center; }
+
+}

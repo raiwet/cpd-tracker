@@ -387,6 +387,25 @@
 			if (e.ethics && c.verifiable) { add('eth:count', 1); add('eth:hours', h || oneDecimal); }
 		}
 		const n = k => (k.endsWith(':credits') ? oneDecimal : formatHours)(s[k] || 0);  // credits, hours, and the summary's activity counts: one decimal place
+		// The headings follow the rows sideways. Where the browser can, it does it itself, in step with
+		// every frame (style.css: a scroll-driven animation; this only tells it how far the rows go).
+		// Elsewhere, whichever half you're swiping leads and the other follows: if both led, each would
+		// pull the other back while an iPhone's swipe was still gliding, and it would judder.
+		const followSideways = (head, body) => {
+			if (CSS.supports('animation-timeline: --a') && CSS.supports('timeline-scope: --a')) {
+				const reach = () => head.style.setProperty('--reach', body.scrollWidth - body.clientWidth + 'px');
+				const watch = new ResizeObserver(reach); watch.observe(body); watch.observe(body.firstChild);
+				return;
+			}
+			let lead = body;
+			for (const half of [head, body]) {
+				for (const start of ['touchstart', 'pointerdown', 'wheel']) half.addEventListener(start, () => { lead = half; }, { passive: true });
+				half.addEventListener('scroll', () => {
+					const other = half === head ? body : head;
+					if (lead === half && other.scrollLeft !== half.scrollLeft) other.scrollLeft = half.scrollLeft;
+				}, { passive: true });
+			}
+		};
 		const sections = Rules.CATS.map(category => {
 			const rows = items.filter(e => e.cat === category.id), verifiable = category.verifiable;
 			const heads = ['Activity', 'Organizer', 'Date', 'Hours', 'Credits'].concat(verifiable ? ['Ethics'] : [], ['']);
@@ -398,9 +417,7 @@
 			const bodyWrap = el('div', { className: 'table-wrap table-body-wrap' }, el('table', { className: 'activity-table' + (verifiable ? ' verifiable' : '') }, cols(),
 				el('tbody', {}, ...(rows.length ? rows.map(e => tableRow(category, e)) : [el('tr', {}, el('td', { className: 'muted', colSpan: heads.length, textContent: 'None.' }))]),
 					el('tr', { className: 'total' }, el('th', { scope: 'row', colSpan: 3, textContent: 'Total' }), el('td', { className: 'num', textContent: n(category.id + ':hours') }), el('td', { className: 'num', textContent: n(category.id + ':credits') }), el('td', { colSpan: verifiable ? 2 : 1 })))));
-			const follow = (from, to) => from.addEventListener('scroll', () => { if (to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft; }, { passive: true });
-			follow(bodyWrap, headWrap);
-			follow(headWrap, bodyWrap);
+			followSideways(headWrap, bodyWrap);
 			return el('section', { className: 'table-section' },
 				el('div', { className: 'table-section-head pin pin-3' }, el('h3', {}, category.name, el('span', { className: 'muted', textContent: verifiable ? ' verifiable' : ' non-verifiable' })), headWrap),
 				bodyWrap);
