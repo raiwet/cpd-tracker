@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, today, growToFit, pencilButton, binButton, connectionSettings, download, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, growToFit, pencilButton, binButton, say, connectionSettings, download, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'cpd-tracker', CONNECTION_KEY = 'cpd-sheet';
 	const thisYear = () => Number(today().slice(0, 4));
 	const niceDate = date => Tracker.niceDate(date, { alwaysYear: true });
@@ -155,8 +155,6 @@
 	// ── Log an activity ──────────────────────────
 
 	let editing = null;
-	// A deletion's message is red, with Undo
-	const say = (text, undo) => { if (text) $('toast').classList.toggle('danger', !!undo); Tracker.say(text, undo); };
 	const pickedCategory = () => (document.querySelector('[name=category]:checked') || {}).value || '';
 
 	$('category-choices').replaceChildren(...Rules.CATS.map(c => el('label', {}, el('input', { type: 'radio', name: 'category', value: c.id }), el('span', { textContent: c.short }))));
