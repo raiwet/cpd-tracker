@@ -231,6 +231,7 @@ test.describe('CPD Tracker', () => {
 		await table.getByRole('button', { name: 'Hours' }).click();
 		await expect.poll(titles).toEqual(['Beta course', 'Gamma course', 'Alpha course']);  // most first
 		await expect(table.locator('th[aria-sort]')).toHaveText('Hours');
-		await expect(page.locator('#table-body')).not.toContainText('What to claim');
+		await expect(page.locator('#view-history')).not.toContainText('Laid out like');
+		await expect(page.locator('#table-body p').last()).toHaveText('* verifiable');
 	});
 });

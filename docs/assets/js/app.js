@@ -348,7 +348,7 @@
 	function renderHistory() {
 		const table = layout() === 'table';
 		$('list-box').hidden = table;
-		$('table-box').hidden = $('table-note').hidden = !table;
+		$('table-box').hidden = !table;
 		if (table) return renderTable();
 		renderFilters();
 		const found = matches(), shown = found.slice(0, shownCount), rows = [];
@@ -451,7 +451,8 @@
 		sections.push(el('section', { className: 'table-section' }, el('h3', { textContent: `Credit summary, ${year}` }),
 			el('div', { className: 'table-wrap' }, el('table', { className: 'data-table summary' },
 				el('thead', {}, el('tr', {}, ...['Category', 'Activities', 'Credits'].map(h => el('th', { scope: 'col', textContent: h })))),
-				el('tbody', {}, ...Rules.CATS.map(c => sumRow(c.name, c.id)), sumRow('Verifiable', 'ver'), sumRow('Verifiable ethics (hours)', 'eth'), sumRow('Total', 'all', true))))));
+				el('tbody', {}, ...Rules.CATS.map(c => sumRow(c.name + (c.verifiable ? ' *' : ''), c.id)), sumRow('Verifiable', 'ver'), sumRow('Verifiable ethics (hours)', 'eth'), sumRow('Total', 'all', true)))),
+			el('p', { className: 'small muted', textContent: '* verifiable' })));
 		$('table-body').replaceChildren(...sections);
 	}
 	function tableRow(category, entry) {
