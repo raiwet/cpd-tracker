@@ -102,7 +102,7 @@ test.describe('CPD Tracker', () => {
 		await saveTo(page, 'file:xlsx', 'new');
 		await add(page, 'Excel course');
 		await expect.poll(async () => (await stored(page, 'cpd-tracker')).queue.length).toBe(0);  // written to the file
-		await expect(page.locator('#sync')).toContainText('Saved to cpd-tracker.xlsx');
+		await expect(page.locator('#sync-status')).toContainText('Saved to cpd-tracker.xlsx');
 		const file = await fileBytes(page);
 		expect(Buffer.from(file.data).subarray(0, 2).toString()).toBe('PK');  // a real .xlsx (a zip)
 		const other = await device();
