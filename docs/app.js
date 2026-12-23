@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, today, growToFit, pencilButton, binButton, connectionSettings, download, downloadCsv, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, growToFit, pencilButton, binButton, connectionSettings, download, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'cpd-tracker', CONNECTION_KEY = 'cpd-sheet';
 	const thisYear = () => Number(today().slice(0, 4));
 	const niceDate = date => Tracker.niceDate(date, { alwaysYear: true });
@@ -149,7 +149,7 @@
 		$('year').replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => last - i).map(y => el('option', { value: y, textContent: y + (done(y) ? ' \u2713' : ''), selected: y === showYear })));
 	}
 	try { const y = Number(sessionStorage.getItem('cpd-year')); if (y) showYear = y; } catch (e) {}  // the year, after a refresh (remember.js does the tab)
-	function pickYear(y) { try { sessionStorage.setItem('cpd-year', y); } catch (e) {} showYear = y; draftClaim = null; editingPlan = false; allYears = false; shownCount = 50; renderAll(); }
+	function pickYear(y) { try { sessionStorage.setItem('cpd-year', y); } catch (e) {} showYear = y; draftClaim = null; editingPlan = false; shownCount = 50; renderAll(); }
 	$('year').addEventListener('change', () => pickYear(Number($('year').value)));
 
 	// ── Log an activity ──────────────────────────
@@ -340,13 +340,13 @@
 
 	// ── History ──────────────────────────────────
 
-	let shownCount = 50, allYears = false;
+	let shownCount = 50;
 	function renderFilters() {
-		$('search').placeholder = allYears ? 'Search every year' : `Search ${showYear}`;
+		$('search').placeholder = `Search ${showYear}`;
 		if (!$('filter-category').options.length) $('filter-category').replaceChildren(el('option', { value: '', textContent: 'Any category' }), el('option', { value: 'verifiable', textContent: 'Any verifiable' }), ...Rules.CATS.map(c => el('option', { value: c.id, textContent: c.short })), el('option', { value: 'ethics', textContent: 'Ethics' }), el('option', { value: 'noproof', textContent: 'Verifiable, missing evidence' }));
 	}
 	function matches() {
-		const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean), y = allYears ? '' : String(showYear), c = $('filter-category').value;
+		const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean), y = String(showYear), c = $('filter-category').value;
 		return list().filter(e => {
 			if (y && String(Rules.yearOf(e)) !== y) return false;
 			const cc = Rules.category(e.cat);
@@ -398,7 +398,7 @@
 		const found = matches(), shown = found.slice(0, shownCount), rows = [];
 		const searching = !!$('search').value.trim(), filtering = searching || $('filter-category').value;
 		const clear = el('button', { type: 'button', className: 'clear-filter', textContent: 'Clear filter', onclick: () => filterBy('', '') });
-		$('found').replaceChildren(...(filtering || allYears ? [`${found.length === 1 ? '1 activity' : found.length + ' activities'}, ${credits(Rules.round(found.reduce((n, e) => n + Rules.credits(e), 0)))}${allYears ? ', every year' : ''}. `, filtering ? clear : ''] : []));
+		$('found').replaceChildren(...(filtering ? [`${found.length === 1 ? '1 activity' : found.length + ' activities'}, ${credits(Rules.round(found.reduce((n, e) => n + Rules.credits(e), 0)))}. `, filtering ? clear : ''] : []));
 		let year = 0;
 		for (const e of shown) {
 			if (Rules.yearOf(e) !== year) {
@@ -1112,12 +1112,7 @@
 	$('import-file').addEventListener('change', () => { importFiles($('import-file').files); $('import-file').value = ''; });
 
 	// Dropping files anywhere on the page
-	let drags = 0;
-	const hasFile = e => [...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files');
-	addEventListener('dragenter', e => { if (!hasFile(e)) return; e.preventDefault(); drags++; document.querySelectorAll('dialog[open]').forEach(d => d.close()); $('drop-zone').hidden = false; });
-	addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
-	addEventListener('dragleave', e => { if (!hasFile(e)) return; if (--drags <= 0) { drags = 0; $('drop-zone').hidden = true; } });
-	addEventListener('drop', e => { if (!hasFile(e)) return; e.preventDefault(); drags = 0; $('drop-zone').hidden = true; importFiles(e.dataTransfer.files); });
+	dropFiles(importFiles);
 
 	// ── Starting up ──────────────────────────────
 
