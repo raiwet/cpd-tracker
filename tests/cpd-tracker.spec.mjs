@@ -1,5 +1,5 @@
 // The CPD Tracker's tests: the checks every tracker shares, then its own
-import { test, expect, trackerTests, stored, PICKERS, saveTo, fileBytes, putFile } from './.site/tests/kit/common.mjs';
+import { test, expect, trackerTests, stored, PICKERS, saveTo, fileBytes, putFile, sheet, connect } from './.site/tests/kit/common.mjs';
 
 async function add(page, title, { date, cat = 0, hours = 2, ethics = false } = {}) {
 	await page.click('label:has(input[value="log"])');
@@ -266,5 +266,31 @@ test.describe('CPD Tracker', () => {
 			const th = s.querySelectorAll('.table-head-wrap th')[3], td = s.querySelector('.table-body-wrap tr').children[3];
 			return Math.round(th.getBoundingClientRect().left - td.getBoundingClientRect().left);
 		})).toBe(0);
+	});
+	test('your User details sync to your other devices, both ways', async ({ page, device }) => {
+		await sheet.reset();
+		const key = await sheet.key();
+		await page.goto('./');
+		await connect(page, key);
+		await page.click('#open-user');
+		if (await page.locator('#edit-details').isVisible() && await page.locator('#member-name').isDisabled()) await page.click('#edit-details');
+		await page.fill('#member-name', 'Pat Example');
+		await page.fill('#member-number', '12345');
+		await page.click('#save-details');
+		await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).toContain('Pat Example');
+		// A second device gets them when it connects
+		const other = await device();
+		await other.goto('./');
+		await connect(other, key);
+		await other.click('#open-user');
+		await expect(other.locator('#member-name')).toHaveValue('Pat Example');
+		await expect(other.locator('#member-number')).toHaveValue('12345');
+		// A change there reaches the first device
+		await other.click('#edit-details');
+		await other.fill('#member-number', '67890');
+		await other.click('#save-details');
+		await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).toContain('67890');
+		await page.reload();
+		await expect.poll(async () => { await page.click('#open-user'); const v = await page.locator('#member-number').inputValue(); await page.locator('#user [data-close]').click(); return v; }, { timeout: 15000 }).toBe('67890');
 	});
 });
