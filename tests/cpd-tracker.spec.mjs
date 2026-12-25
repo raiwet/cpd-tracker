@@ -127,7 +127,7 @@ test.describe('CPD Tracker', () => {
 	});
 
 	test('Excel chosen before the update stays chosen', async ({ page }) => {
-		await page.addInitScript(() => { if (!localStorage.getItem('cpd-tracker')) localStorage.setItem('cpd-tracker', JSON.stringify({ entries: {}, queue: [], store: 'file' })); });
+		await page.addInitScript(() => { if (!localStorage.getItem('kept:cpd-tracker')) localStorage.setItem('cpd-tracker', JSON.stringify({ entries: {}, queue: [], store: 'file' })); });
 		await page.goto('./');
 		await page.click('#open-settings');
 		await expect(page.locator('input[name=sync-store][value="file:xlsx"]')).toBeChecked();

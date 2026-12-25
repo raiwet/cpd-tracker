@@ -1,4 +1,4 @@
-(function () {
+Tracker.start(function () {
 	const { $, el, newId, today, growToFit, pencilButton, binButton, saved, savedConnection, saveRows, replaceRows, deleteRows, view, say, ask, askDelete, connectionSettings, download, downloadCsv, parseCSV, importer, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'cpd-tracker', CONNECTION_KEY = 'cpd-sheet';
 	const thisYear = () => Number(today().slice(0, 4));
@@ -1118,4 +1118,4 @@
 	showSync();
 	sync();
 	keepSyncing(syncer, () => data.lastSync);
-})();
+});
