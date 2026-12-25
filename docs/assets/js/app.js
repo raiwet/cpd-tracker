@@ -989,6 +989,8 @@ Tracker.start(function () {
 		if (full) {
 			let b;
 			try { b = JSON.parse(await full.text()); } catch (e) { return showImport(`${full.name} isn\u2019t a backup I can read.`); }
+			// The one the reminder at the top of the page downloads holds the same things, one layer in
+			if (b && b.app === 'raiwet-tools' && b.tool === STORAGE_KEY) { try { b = Object.assign(JSON.parse(b.data[STORAGE_KEY]), { app: 'cpd-tracker', exported: b.saved }); } catch (e) { b = null; } }
 			if (!b || b.app !== 'cpd-tracker') return showImport(`${full.name} isn\u2019t a CPD Tracker backup.`);
 			const m = planImport(b), text = mergeText(m);
 			if (!text) return showImport('Everything in that backup is already here, or older than what\u2019s here.');

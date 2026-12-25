@@ -18,6 +18,17 @@ const open = async page => { await page.click('label:has(input[value="history"])
 trackerTests({ name: 'CPD Tracker', store: 'cpd-tracker', tab: 'Activities', backup: 'own', add, labels: titles, open });
 
 test.describe('CPD Tracker', () => {
+	test('the backup from the reminder imports on another device', async ({ page, device }) => {
+		await page.goto('./');
+		await add(page, 'From the reminder');
+		const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => Safety.download())]);
+		const other = await device();
+		await other.goto('./');
+		await other.setInputFiles('#import-file', await file.path().then(async path => ({ name: file.suggestedFilename(), mimeType: 'application/json', buffer: await (await import('node:fs/promises')).readFile(path) })));
+		await other.locator('dialog[open]').getByRole('button', { name: /^(Import|Add)/ }).click();
+		await expect.poll(() => titles(other)).toContain('From the reminder');
+	});
+
 	test('a full backup merges into another device', async ({ page, device }) => {
 		await page.goto('./');
 		await add(page, 'Ethics module', { ethics: true });
